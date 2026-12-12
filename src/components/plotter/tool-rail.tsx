@@ -27,7 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { CALIBRATION_LABELS } from "@/lib/plotter/calibration";
 import {
@@ -40,6 +40,7 @@ import type { CalibrationPattern, ShapeKind } from "@/lib/plotter/types";
 import { cn } from "@/lib/utils";
 import type { Tool } from "./editor-types";
 import type { GenerateRunOptions } from "./generate-types";
+import { RAIL_FLYOUT_ATTR, RailFlyout } from "./rail-flyout";
 
 const GeneratorHost = dynamic(() => import("./generator-flyout"), { ssr: false });
 
@@ -103,7 +104,7 @@ function RailButton({
       aria-label={label}
       aria-pressed={active}
       className={cn(
-        "relative flex size-9 items-center md:size-10 justify-center rounded-lg border border-transparent text-[var(--editor-muted)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--editor-text)] disabled:pointer-events-none disabled:opacity-35",
+        "relative flex size-9 shrink-0 items-center justify-center md:size-10 rounded-lg border border-transparent text-[var(--editor-muted)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--editor-text)] disabled:pointer-events-none disabled:opacity-35",
         active &&
           "border-[var(--editor-accent)]/40 bg-[var(--editor-accent-dim)] text-[var(--editor-accent)] hover:bg-[var(--editor-accent-dim)] hover:text-[var(--editor-accent)]",
       )}
@@ -118,39 +119,26 @@ function RailButton({
 
 function Sep() {
   return (
-    <div className="mx-1 h-6 w-px shrink-0 bg-[var(--editor-line)] md:mx-0 md:my-0.5 md:h-px md:w-full" />
+    <div className="mx-1 h-6 w-px shrink-0 bg-[var(--editor-line)] md:mx-0 md:my-0.5 md:h-px md:w-8" />
   );
 }
 
 function Popover({
   open,
-  onClose,
+  getAnchor,
   children,
 }: {
   open: boolean;
-  onClose: () => void;
+  getAnchor: () => HTMLElement | null;
   children: React.ReactNode;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    window.addEventListener("pointerdown", handler);
-    return () => window.removeEventListener("pointerdown", handler);
-  }, [open, onClose]);
   if (!open) return null;
   return (
-    <div
-      ref={ref}
-      className="absolute bottom-[calc(100%+8px)] left-0 z-30 w-60 md:bottom-auto md:left-[calc(100%+8px)] md:top-0 rounded-xl border border-[var(--editor-line-strong)] bg-[var(--editor-panel-2)] p-1.5 shadow-2xl shadow-black/50"
-    >
+    <RailFlyout getAnchor={getAnchor} className="w-60 p-1.5">
       {children}
-    </div>
+    </RailFlyout>
   );
 }
-
 export function ToolRail({
   tool,
   shapeKind,
@@ -171,36 +159,49 @@ export function ToolRail({
   const [menu, setMenu] = useState<"shape" | "calib" | GeneratorCategoryId | null>(null);
   const [genLoaded, setGenLoaded] = useState(false);
   const navRef = useRef<HTMLElement>(null);
+  const shapeRef = useRef<HTMLDivElement>(null);
+  const calibRef = useRef<HTMLDivElement>(null);
+  const categoryRefs = useRef<Partial<Record<GeneratorCategoryId, HTMLElement | null>>>({});
   const ShapeIcon = SHAPE_ICONS[shapeKind];
   const openCategory = GENERATOR_CATEGORY_META.find((c) => c.id === menu)?.id ?? null;
+  const getShapeAnchor = useCallback(() => shapeRef.current, []);
+  const getCalibAnchor = useCallback(() => calibRef.current, []);
+  const getCategoryAnchor = useCallback(
+    (id: GeneratorCategoryId) => categoryRefs.current[id] ?? null,
+    [],
+  );
 
+  const menuOpen = menu !== null;
   useEffect(() => {
-    if (!openCategory) return;
+    if (!menuOpen) return;
+    // Flyouts render in a portal, so they count as "inside" via their data attribute.
     const handler = (e: PointerEvent) => {
-      if (navRef.current && !navRef.current.contains(e.target as Node)) setMenu(null);
+      const target = e.target as Element | null;
+      if (navRef.current?.contains(target) || target?.closest(`[${RAIL_FLYOUT_ATTR}]`)) return;
+      setMenu(null);
     };
     window.addEventListener("pointerdown", handler);
     return () => window.removeEventListener("pointerdown", handler);
-  }, [openCategory]);
+  }, [menuOpen]);
 
   return (
     <nav
       ref={navRef}
-      aria-label={t("Alat")}
-      className="relative flex w-full shrink-0 flex-row flex-wrap items-center justify-center gap-1 border-t border-[var(--editor-line)] bg-[var(--editor-panel)] p-1.5 md:w-[6.5rem] md:content-start md:border-r md:border-t-0 md:p-2"
+      aria-label={t("Tools")}
+      className="editor-scroll flex w-full shrink-0 flex-row items-center gap-1 overflow-x-auto overflow-y-hidden border-t border-[var(--editor-line)] bg-[var(--editor-panel)] p-1.5 before:flex-1 after:flex-1 md:w-14 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:border-r md:border-t-0 md:p-2 md:before:hidden md:after:hidden"
     >
-      <RailButton icon={MousePointer2} label={t("Pilih")} shortcut="V" active={tool === "select"} onClick={() => onTool("select")} />
-      <RailButton icon={Hand} label={t("Geser kanvas")} shortcut="H" active={tool === "pan"} onClick={() => onTool("pan")} />
+      <RailButton icon={MousePointer2} label={t("Select")} shortcut="V" active={tool === "select"} onClick={() => onTool("select")} />
+      <RailButton icon={Hand} label={t("Pan canvas")} shortcut="H" active={tool === "pan"} onClick={() => onTool("pan")} />
       <Sep />
-      <RailButton icon={Type} label={t("Teks (klik di bed)")} shortcut="T" active={tool === "text"} onClick={() => onTool("text")} />
-      <RailButton icon={Pencil} label={t("Gambar bebas")} shortcut="P" active={tool === "freehand"} onClick={() => onTool("freehand")} />
-      <RailButton icon={Route} label={t("Garis berbelok (klik titik, Enter selesai)")} shortcut="L" active={tool === "polyline"} onClick={() => onTool("polyline")} />
+      <RailButton icon={Type} label={t("Text (click on bed)")} shortcut="T" active={tool === "text"} onClick={() => onTool("text")} />
+      <RailButton icon={Pencil} label={t("Freehand draw")} shortcut="P" active={tool === "freehand"} onClick={() => onTool("freehand")} />
+      <RailButton icon={Route} label={t("Polyline (click points, Enter to finish)")} shortcut="L" active={tool === "polyline"} onClick={() => onTool("polyline")} />
 
-      <div className="relative">
+      <div ref={shapeRef} className="shrink-0">
         <RailButton
           icon={Shapes}
           badge={ShapeIcon}
-          label={t("Bentuk: {name}", { name: t(SHAPE_LABELS[shapeKind]) })}
+          label={t("Shape: {name}", { name: t(SHAPE_LABELS[shapeKind]) })}
           shortcut="S"
           active={tool === "shape"}
           onClick={() => {
@@ -208,9 +209,9 @@ export function ToolRail({
             setMenu(menu === "shape" ? null : "shape");
           }}
         />
-        <Popover open={menu === "shape"} onClose={() => setMenu(null)}>
+        <Popover open={menu === "shape"} getAnchor={getShapeAnchor}>
           <p className="px-2 pb-1 pt-1.5 text-[11px] uppercase tracking-wider text-[var(--editor-muted)]">
-            {t("Bentuk dasar")}
+            {t("Basic shapes")}
           </p>
           <div className="grid grid-cols-3 gap-1">
             {(Object.keys(SHAPE_LABELS) as ShapeKind[]).map((kind) => {
@@ -236,24 +237,24 @@ export function ToolRail({
             })}
           </div>
           <p className="px-2 pb-1.5 pt-2 text-[11px] leading-snug text-[var(--editor-muted)]">
-            {t("Seret di bed untuk menggambar. Shift membuat persegi/lingkaran sempurna.")}
+            {t("Drag on the bed to draw. Hold Shift for a perfect square/circle.")}
           </p>
         </Popover>
       </div>
 
       <Sep />
-      <RailButton icon={Upload} label={t("Impor SVG, STL atau gambar")} shortcut="Ctrl+I" onClick={onImport} />
+      <RailButton icon={Upload} label={t("Import SVG, STL or image")} shortcut="Ctrl+I" onClick={onImport} />
 
-      <div className="relative">
+      <div ref={calibRef} className="shrink-0">
         <RailButton
           icon={Ruler}
-          label={t("Pola kalibrasi")}
+          label={t("Calibration patterns")}
           active={menu === "calib"}
           onClick={() => setMenu(menu === "calib" ? null : "calib")}
         />
-        <Popover open={menu === "calib"} onClose={() => setMenu(null)}>
+        <Popover open={menu === "calib"} getAnchor={getCalibAnchor}>
           <p className="px-2 pb-1 pt-1.5 text-[11px] uppercase tracking-wider text-[var(--editor-muted)]">
-            {t("Pola kalibrasi")}
+            {t("Calibration patterns")}
           </p>
           {(Object.keys(CALIBRATION_LABELS) as CalibrationPattern[]).map((p) => (
             <button
@@ -276,27 +277,41 @@ export function ToolRail({
 
       <Sep />
       {GENERATOR_CATEGORY_META.map((c) => (
-        <RailButton
+        <div
           key={c.id}
-          icon={CATEGORY_ICONS[c.id]}
-          label={t(c.label)}
-          active={menu === c.id}
-          onClick={() => {
-            setGenLoaded(true);
-            setMenu(menu === c.id ? null : c.id);
+          ref={(el) => {
+            categoryRefs.current[c.id] = el;
           }}
-        />
+          className="shrink-0"
+        >
+          <RailButton
+            icon={CATEGORY_ICONS[c.id]}
+            label={t(c.label)}
+            active={menu === c.id}
+            onClick={() => {
+              setGenLoaded(true);
+              setMenu(menu === c.id ? null : c.id);
+            }}
+          />
+        </div>
       ))}
-      {genLoaded && <GeneratorHost open={openCategory} hasImage={hasImage} onGenerate={onGenerate} />}
+      {genLoaded && (
+        <GeneratorHost
+          open={openCategory}
+          getAnchor={getCategoryAnchor}
+          hasImage={hasImage}
+          onGenerate={onGenerate}
+        />
+      )}
 
       <Sep />
-      <RailButton icon={DraftingCompass} label={t("Ukur jarak (seret di bed)")} shortcut="M" active={tool === "measure"} onClick={() => onTool("measure")} />
-      <RailButton icon={Maximize} label={t("Muat bed ke layar")} shortcut="0" onClick={onFitView} />
-      <RailButton icon={Crosshair} label={t("Tengah bed")} disabled={!hasSelection} onClick={onCenterSelected} />
-      <RailButton icon={Copy} label={t("Duplikat")} shortcut="Ctrl+D" disabled={!hasSelection} onClick={onDuplicateSelected} />
+      <RailButton icon={DraftingCompass} label={t("Measure distance (drag on the bed)")} shortcut="M" active={tool === "measure"} onClick={() => onTool("measure")} />
+      <RailButton icon={Maximize} label={t("Fit bed to screen")} shortcut="0" onClick={onFitView} />
+      <RailButton icon={Crosshair} label={t("Center on bed")} disabled={!hasSelection} onClick={onCenterSelected} />
+      <RailButton icon={Copy} label={t("Duplicate")} shortcut="Ctrl+D" disabled={!hasSelection} onClick={onDuplicateSelected} />
 
       <Sep />
-      <RailButton icon={Play} label={t("Simulasi jalur pena")} shortcut="Enter" active={simOpen} onClick={onToggleSim} />
+      <RailButton icon={Play} label={t("Simulate pen path")} shortcut="Enter" active={simOpen} onClick={onToggleSim} />
     </nav>
   );
 }

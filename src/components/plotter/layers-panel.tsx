@@ -81,14 +81,14 @@ export function LayersPanel({ objects, selectedIds, onSelect, onPatch, onRemove,
       <div className="flex items-center justify-between px-3 pb-1 pt-3">
         <h2 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--editor-text)]/80">
           <span className="h-3 w-0.5 rounded-full bg-[var(--editor-accent)]" aria-hidden />
-          {t("Lapisan")}
+          {t("Layers")}
         </h2>
         <span className="font-mono text-[11px] text-[var(--editor-muted)]">{objects.length}</span>
       </div>
       <ul className="editor-scroll min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
         {rows.length === 0 && (
           <li className="px-2 py-3 text-xs leading-relaxed text-[var(--editor-muted)]">
-            {t("Belum ada objek.")}
+            {t("No objects yet.")}
           </li>
         )}
         {rows.map((o) => {
@@ -137,32 +137,32 @@ export function LayersPanel({ objects, selectedIds, onSelect, onPatch, onRemove,
                   <span
                     className="min-w-0 flex-1 truncate text-sm"
                     onDoubleClick={() => setEditing(o.id)}
-                    title={t("Klik dua kali untuk mengganti nama")}
+                    title={t("Double-click to rename")}
                   >
                     {o.name}
                   </span>
                 )}
                 <div className="flex items-center opacity-70 group-hover:opacity-100">
-                  <IconButton label={t("Naikkan urutan")} onClick={() => onReorder(o.id, "up")}>
+                  <IconButton label={t("Bring forward")} onClick={() => onReorder(o.id, "up")}>
                     <ChevronUp className="size-3.5" />
                   </IconButton>
-                  <IconButton label={t("Turunkan urutan")} onClick={() => onReorder(o.id, "down")}>
+                  <IconButton label={t("Send backward")} onClick={() => onReorder(o.id, "down")}>
                     <ChevronDown className="size-3.5" />
                   </IconButton>
                   <IconButton
-                    label={o.locked ? t("Buka kunci") : t("Kunci")}
+                    label={o.locked ? t("Unlock") : t("Lock")}
                     active={o.locked}
                     onClick={() => onPatch(o.id, { locked: !o.locked })}
                   >
                     {o.locked ? <Lock className="size-3.5" /> : <LockOpen className="size-3.5" />}
                   </IconButton>
                   <IconButton
-                    label={o.visible ? t("Sembunyikan") : t("Tampilkan")}
+                    label={o.visible ? t("Hide") : t("Show")}
                     onClick={() => onPatch(o.id, { visible: !o.visible })}
                   >
                     {o.visible ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
                   </IconButton>
-                  <IconButton label={t("Hapus")} onClick={() => onRemove([o.id])}>
+                  <IconButton label={t("Delete")} onClick={() => onRemove([o.id])}>
                     <Trash2 className="size-3.5" />
                   </IconButton>
                 </div>

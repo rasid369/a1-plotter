@@ -14,8 +14,8 @@ export const PAPER_PRESETS: Record<
   a4: { label: "A4 (210 x 297)", w: 210, h: 297 },
   a5: { label: "A5 (148 x 210)", w: 148, h: 210 },
   a6: { label: "A6 (105 x 148)", w: 105, h: 148 },
-  card: { label: "Kartu nama (90 x 55)", w: 90, h: 55 },
-  square: { label: "Persegi (150 x 150)", w: 150, h: 150 },
+  card: { label: "Business card (90 x 55)", w: 90, h: 55 },
+  square: { label: "Square (150 x 150)", w: 150, h: 150 },
 };
 
 export const DEFAULT_PAPER: PaperSettings = {

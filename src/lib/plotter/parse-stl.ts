@@ -28,11 +28,11 @@ function parseAsciiStl(text: string): Vec3[][] {
 
 function parseBinaryStl(buffer: ArrayBuffer): Vec3[][] {
   const view = new DataView(buffer);
-  if (buffer.byteLength < 84) throw new Error(tr("STL binary terlalu pendek."));
+  if (buffer.byteLength < 84) throw new Error(tr("Binary STL is too short."));
   const triCount = view.getUint32(80, true);
   const expected = 84 + triCount * 50;
   if (buffer.byteLength < expected) {
-    throw new Error(tr("STL binary tidak lengkap."));
+    throw new Error(tr("Binary STL is incomplete."));
   }
   const faces: Vec3[][] = [];
   let offset = 84;
@@ -70,7 +70,7 @@ export function parseStlBuffer(buffer: ArrayBuffer): Polyline[] {
     ? parseAsciiStl(new TextDecoder().decode(buffer))
     : parseBinaryStl(buffer);
 
-  if (!faces.length) throw new Error(tr("STL kosong / tidak ada segitiga."));
+  if (!faces.length) throw new Error(tr("STL is empty or has no triangles."));
 
   const horizontal: Vec3[][] = [];
   for (const f of faces) {
@@ -119,7 +119,7 @@ export function parseStlBuffer(buffer: ArrayBuffer): Polyline[] {
   }
 
   if (!paths.length) {
-    throw new Error(tr("Tidak bisa mengekstrak outline dari STL."));
+    throw new Error(tr("Could not extract an outline from the STL."));
   }
 
   return paths.map((p) => simplifyPath(p, 0.03));

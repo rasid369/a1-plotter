@@ -25,14 +25,14 @@ const calendar: GeneratorTool = {
   label: "Calendar",
   autoScale: false,
   params: [
-    { id: "year", label: "Tahun", type: "number", default: new Date().getFullYear(), min: 1900, max: 2200, step: 1 },
-    { id: "month", label: "Bulan", type: "number", default: new Date().getMonth() + 1, min: 1, max: 12, step: 1 },
-    { id: "lang", label: "Bahasa nama", type: "select", default: "en", options: [
+    { id: "year", label: "Year", type: "number", default: new Date().getFullYear(), min: 1900, max: 2200, step: 1 },
+    { id: "month", label: "Month", type: "number", default: new Date().getMonth() + 1, min: 1, max: 12, step: 1 },
+    { id: "lang", label: "Name language", type: "select", default: "en", options: [
       { value: "en", label: "English" },
-      { value: "id", label: "Indonesia" },
+      { value: "id", label: "Indonesian" },
     ] },
-    { id: "sunday", label: "Mulai dari Minggu", type: "toggle", default: false },
-    { id: "cell", label: "Ukuran sel", type: "number", default: 20, min: 8, max: 60, step: 1, suffix: "mm" },
+    { id: "sunday", label: "Start on Sunday", type: "toggle", default: false },
+    { id: "cell", label: "Cell size", type: "number", default: 20, min: 8, max: 60, step: 1, suffix: "mm" },
   ],
   run: (p) => {
     const year = num(p, "year");
@@ -73,17 +73,17 @@ const calendar: GeneratorTool = {
 const dial: GeneratorTool = {
   id: "dial",
   group: "pattern",
-  label: "Dial (skala bulat)",
+  label: "Dial (round scale)",
   autoScale: false,
   params: [
     { id: "radius", label: "Radius", type: "number", default: 50, min: 10, max: 120, step: 1, suffix: "mm" },
-    { id: "sweep", label: "Rentang sudut", type: "number", default: 270, min: 30, max: 360, step: 5, suffix: "deg" },
-    { id: "majors", label: "Tanda besar", type: "number", default: 10, min: 2, max: 60, step: 1 },
-    { id: "minors", label: "Tanda kecil per interval", type: "number", default: 4, min: 0, max: 20, step: 1 },
-    { id: "from", label: "Angka awal", type: "number", default: 0, min: -1000, max: 1000, step: 1 },
-    { id: "to", label: "Angka akhir", type: "number", default: 100, min: -1000, max: 1000, step: 1 },
-    { id: "numbers", label: "Tampilkan angka", type: "toggle", default: true },
-    { id: "rim", label: "Lingkaran luar", type: "toggle", default: true },
+    { id: "sweep", label: "Angle sweep", type: "number", default: 270, min: 30, max: 360, step: 5, suffix: "deg" },
+    { id: "majors", label: "Major ticks", type: "number", default: 10, min: 2, max: 60, step: 1 },
+    { id: "minors", label: "Minor ticks per interval", type: "number", default: 4, min: 0, max: 20, step: 1 },
+    { id: "from", label: "Start number", type: "number", default: 0, min: -1000, max: 1000, step: 1 },
+    { id: "to", label: "End number", type: "number", default: 100, min: -1000, max: 1000, step: 1 },
+    { id: "numbers", label: "Show numbers", type: "toggle", default: true },
+    { id: "rim", label: "Outer circle", type: "toggle", default: true },
   ],
   run: (p) => {
     const R = num(p, "radius");
@@ -125,13 +125,13 @@ const draftingSheet: GeneratorTool = {
   label: "Drafting Sheet",
   autoScale: false,
   params: [
-    { id: "inset", label: "Jarak bingkai", type: "number", default: 4, min: 0, max: 30, step: 0.5, digits: 1, suffix: "mm" },
-    { id: "double", label: "Bingkai ganda", type: "toggle", default: true },
-    { id: "grid", label: "Jarak grid", type: "number", default: 10, min: 0, max: 50, step: 1, suffix: "mm" },
-    { id: "title", label: "Kotak judul", type: "toggle", default: true },
-    { id: "name", label: "Judul", type: "text", default: "DRAWING" },
-    { id: "author", label: "Nama", type: "text", default: "" },
-    { id: "zones", label: "Penanda zona", type: "toggle", default: true },
+    { id: "inset", label: "Frame inset", type: "number", default: 4, min: 0, max: 30, step: 0.5, digits: 1, suffix: "mm" },
+    { id: "double", label: "Double frame", type: "toggle", default: true },
+    { id: "grid", label: "Grid spacing", type: "number", default: 10, min: 0, max: 50, step: 1, suffix: "mm" },
+    { id: "title", label: "Title block", type: "toggle", default: true },
+    { id: "name", label: "Title", type: "text", default: "DRAWING" },
+    { id: "author", label: "Name", type: "text", default: "" },
+    { id: "zones", label: "Zone marks", type: "toggle", default: true },
   ],
   run: (p, ctx) => {
     const W = ctx.area.w;
@@ -185,16 +185,16 @@ const plotFrame: GeneratorTool = {
   label: "Plot Frame",
   autoScale: false,
   params: [
-    { id: "style", label: "Gaya", type: "select", default: "double", options: [
-      { value: "single", label: "Tunggal" },
-      { value: "double", label: "Ganda" },
-      { value: "rounded", label: "Sudut membulat" },
-      { value: "corners", label: "Hanya sudut" },
+    { id: "style", label: "Style", type: "select", default: "double", options: [
+      { value: "single", label: "Single" },
+      { value: "double", label: "Double" },
+      { value: "rounded", label: "Rounded corners" },
+      { value: "corners", label: "Corners only" },
     ] },
-    { id: "inset", label: "Jarak dari tepi", type: "number", default: 3, min: 0, max: 40, step: 0.5, digits: 1, suffix: "mm" },
-    { id: "gap", label: "Jarak antar garis", type: "number", default: 2, min: 0.5, max: 10, step: 0.5, digits: 1, suffix: "mm" },
-    { id: "radius", label: "Radius sudut", type: "number", default: 6, min: 0, max: 40, step: 0.5, digits: 1, suffix: "mm" },
-    { id: "marks", label: "Tanda registrasi", type: "toggle", default: true },
+    { id: "inset", label: "Distance from edge", type: "number", default: 3, min: 0, max: 40, step: 0.5, digits: 1, suffix: "mm" },
+    { id: "gap", label: "Line gap", type: "number", default: 2, min: 0.5, max: 10, step: 0.5, digits: 1, suffix: "mm" },
+    { id: "radius", label: "Corner radius", type: "number", default: 6, min: 0, max: 40, step: 0.5, digits: 1, suffix: "mm" },
+    { id: "marks", label: "Registration marks", type: "toggle", default: true },
   ],
   run: (p, ctx) => {
     const W = ctx.area.w;
@@ -247,13 +247,13 @@ const plotFrame: GeneratorTool = {
 const stipple: GeneratorTool = {
   id: "stipple",
   group: "pattern",
-  label: "Stipple (titik dari gambar)",
+  label: "Stipple (dots from image)",
   needsImage: true,
   params: [
-    { id: "dots", label: "Jumlah titik", type: "number", default: 3000, min: 200, max: 20000, step: 100 },
-    { id: "dotSize", label: "Ukuran titik maksimum", type: "number", default: 0.5, min: 0.1, max: 1.2, step: 0.05, digits: 2 },
-    { id: "gamma", label: "Gamma kontras", type: "number", default: 1.2, min: 0.4, max: 3, step: 0.1, digits: 1 },
-    { id: "variable", label: "Ukuran titik mengikuti gelap", type: "toggle", default: true },
+    { id: "dots", label: "Dot count", type: "number", default: 3000, min: 200, max: 20000, step: 100 },
+    { id: "dotSize", label: "Max dot size", type: "number", default: 0.5, min: 0.1, max: 1.2, step: 0.05, digits: 2 },
+    { id: "gamma", label: "Contrast gamma", type: "number", default: 1.2, min: 0.4, max: 3, step: 0.1, digits: 1 },
+    { id: "variable", label: "Dot size follows darkness", type: "toggle", default: true },
     seedParam(),
   ],
   run: (p, ctx) => {

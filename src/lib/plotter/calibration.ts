@@ -7,15 +7,15 @@ import type {
 } from "./types";
 
 export const CALIBRATION_LABELS: Record<CalibrationPattern, { name: string; hint: string }> = {
-  grid: { name: "Grid 10 mm", hint: "Grid 100x100 mm untuk cek ukuran dan kelurusan." },
-  ruler: { name: "Penggaris X/Y", hint: "Penggaris 100 mm di sumbu X dan Y dengan label." },
+  grid: { name: "10 mm grid", hint: "100x100 mm grid to check size and straightness." },
+  ruler: { name: "X/Y ruler", hint: "100 mm ruler along the X and Y axes, with labels." },
   boxes: {
-    name: "Kotak ukuran",
-    hint: "Kotak 10, 50 dan 100 mm plus lingkaran 50 mm untuk cek skala dan kebulatan.",
+    name: "Size boxes",
+    hint: "10, 50 and 100 mm boxes plus a 50 mm circle to check scale and roundness.",
   },
   levelling: {
-    name: "Tes tinggi pena",
-    hint: "5 titik uji (4 sudut dan tengah, nomor 1-5) untuk memeriksa tekanan pena merata di seluruh bed.",
+    name: "Pen height test",
+    hint: "5 test points (4 corners and center, numbered 1-5) to check that pen pressure is even across the bed.",
   },
 };
 

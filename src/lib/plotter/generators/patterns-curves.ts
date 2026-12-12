@@ -14,13 +14,13 @@ export const curveTools: GeneratorTool[] = [
     group: "pattern",
     label: "Spirograph",
     params: [
-      { id: "mode", label: "Jenis roda", type: "select", default: "hypo", options: [
-        { value: "hypo", label: "Di dalam (hypotrochoid)" },
-        { value: "epi", label: "Di luar (epitrochoid)" },
+      { id: "mode", label: "Wheel type", type: "select", default: "hypo", options: [
+        { value: "hypo", label: "Inside (hypotrochoid)" },
+        { value: "epi", label: "Outside (epitrochoid)" },
       ] },
-      { id: "R", label: "Jari-jari tetap", type: "number", default: 100, min: 5, max: 400, step: 1 },
-      { id: "r", label: "Jari-jari roda", type: "number", default: 37, min: 1, max: 400, step: 1 },
-      { id: "d", label: "Jarak pena", type: "number", default: 60, min: 0, max: 400, step: 1 },
+      { id: "R", label: "Fixed radius", type: "number", default: 100, min: 5, max: 400, step: 1 },
+      { id: "r", label: "Wheel radius", type: "number", default: 37, min: 1, max: 400, step: 1 },
+      { id: "d", label: "Pen distance", type: "number", default: 60, min: 0, max: 400, step: 1 },
     ],
     run: (p) => {
       const R = num(p, "R");
@@ -50,10 +50,10 @@ export const curveTools: GeneratorTool[] = [
     group: "pattern",
     label: "Lissajous",
     params: [
-      { id: "a", label: "Frekuensi X", type: "number", default: 3, min: 1, max: 30, step: 1 },
-      { id: "b", label: "Frekuensi Y", type: "number", default: 2, min: 1, max: 30, step: 1 },
-      { id: "phase", label: "Fase", type: "number", default: 90, min: 0, max: 360, step: 5, suffix: "deg" },
-      { id: "copies", label: "Jumlah lapisan", type: "number", default: 1, min: 1, max: 40, step: 1 },
+      { id: "a", label: "X frequency", type: "number", default: 3, min: 1, max: 30, step: 1 },
+      { id: "b", label: "Y frequency", type: "number", default: 2, min: 1, max: 30, step: 1 },
+      { id: "phase", label: "Phase", type: "number", default: 90, min: 0, max: 360, step: 5, suffix: "deg" },
+      { id: "copies", label: "Layer count", type: "number", default: 1, min: 1, max: 40, step: 1 },
     ],
     run: (p) => {
       const a = num(p, "a");
@@ -76,11 +76,11 @@ export const curveTools: GeneratorTool[] = [
   {
     id: "rose",
     group: "pattern",
-    label: "Rose (kurva mawar)",
+    label: "Rose (rhodonea curve)",
     params: [
-      { id: "n", label: "Pembilang k", type: "number", default: 5, min: 1, max: 40, step: 1 },
-      { id: "d", label: "Penyebut k", type: "number", default: 3, min: 1, max: 40, step: 1 },
-      { id: "layers", label: "Jumlah lapisan", type: "number", default: 1, min: 1, max: 20, step: 1 },
+      { id: "n", label: "k numerator", type: "number", default: 5, min: 1, max: 40, step: 1 },
+      { id: "d", label: "k denominator", type: "number", default: 3, min: 1, max: 40, step: 1 },
+      { id: "layers", label: "Layer count", type: "number", default: 1, min: 1, max: 20, step: 1 },
     ],
     run: (p) => {
       const n = num(p, "n");
@@ -107,11 +107,11 @@ export const curveTools: GeneratorTool[] = [
     group: "pattern",
     label: "Superformula",
     params: [
-      { id: "m", label: "Simetri (m)", type: "number", default: 6, min: 0, max: 24, step: 1 },
+      { id: "m", label: "Symmetry (m)", type: "number", default: 6, min: 0, max: 24, step: 1 },
       { id: "n1", label: "n1", type: "number", default: 1, min: 0.1, max: 40, step: 0.1, digits: 1 },
       { id: "n2", label: "n2", type: "number", default: 1, min: 0.1, max: 40, step: 0.1, digits: 1 },
       { id: "n3", label: "n3", type: "number", default: 1, min: 0.1, max: 40, step: 0.1, digits: 1 },
-      { id: "layers", label: "Jumlah lapisan", type: "number", default: 8, min: 1, max: 60, step: 1 },
+      { id: "layers", label: "Layer count", type: "number", default: 8, min: 1, max: 60, step: 1 },
     ],
     run: (p) => {
       const m = num(p, "m");
@@ -140,12 +140,12 @@ export const curveTools: GeneratorTool[] = [
     group: "pattern",
     label: "Harmonograph",
     params: [
-      { id: "f1", label: "Frekuensi 1", type: "number", default: 2.01, min: 0.5, max: 8, step: 0.01, digits: 2 },
-      { id: "f2", label: "Frekuensi 2", type: "number", default: 3, min: 0.5, max: 8, step: 0.01, digits: 2 },
-      { id: "f3", label: "Frekuensi 3", type: "number", default: 3.01, min: 0.5, max: 8, step: 0.01, digits: 2 },
-      { id: "f4", label: "Frekuensi 4", type: "number", default: 2, min: 0.5, max: 8, step: 0.01, digits: 2 },
-      { id: "damp", label: "Redaman", type: "number", default: 0.004, min: 0.0005, max: 0.05, step: 0.0005, digits: 4 },
-      { id: "duration", label: "Durasi", type: "number", default: 200, min: 20, max: 600, step: 10 },
+      { id: "f1", label: "Frequency 1", type: "number", default: 2.01, min: 0.5, max: 8, step: 0.01, digits: 2 },
+      { id: "f2", label: "Frequency 2", type: "number", default: 3, min: 0.5, max: 8, step: 0.01, digits: 2 },
+      { id: "f3", label: "Frequency 3", type: "number", default: 3.01, min: 0.5, max: 8, step: 0.01, digits: 2 },
+      { id: "f4", label: "Frequency 4", type: "number", default: 2, min: 0.5, max: 8, step: 0.01, digits: 2 },
+      { id: "damp", label: "Damping", type: "number", default: 0.004, min: 0.0005, max: 0.05, step: 0.0005, digits: 4 },
+      { id: "duration", label: "Duration", type: "number", default: 200, min: 20, max: 600, step: 10 },
       seedParam(),
     ],
     run: (p, ctx) => {
@@ -171,11 +171,11 @@ export const curveTools: GeneratorTool[] = [
     group: "pattern",
     label: "Guilloche",
     params: [
-      { id: "rings", label: "Jumlah cincin", type: "number", default: 24, min: 2, max: 120, step: 1 },
-      { id: "amp", label: "Amplitudo", type: "number", default: 0.1, min: 0, max: 0.5, step: 0.01, digits: 2 },
-      { id: "waves", label: "Gelombang", type: "number", default: 9, min: 1, max: 60, step: 1 },
-      { id: "shift", label: "Pergeseran fase", type: "number", default: 8, min: 0, max: 90, step: 1, suffix: "deg" },
-      { id: "waves2", label: "Gelombang kedua", type: "number", default: 0, min: 0, max: 60, step: 1 },
+      { id: "rings", label: "Ring count", type: "number", default: 24, min: 2, max: 120, step: 1 },
+      { id: "amp", label: "Amplitude", type: "number", default: 0.1, min: 0, max: 0.5, step: 0.01, digits: 2 },
+      { id: "waves", label: "Waves", type: "number", default: 9, min: 1, max: 60, step: 1 },
+      { id: "shift", label: "Phase shift", type: "number", default: 8, min: 0, max: 90, step: 1, suffix: "deg" },
+      { id: "waves2", label: "Second wave", type: "number", default: 0, min: 0, max: 60, step: 1 },
     ],
     run: (p) => {
       const rings = num(p, "rings");
@@ -205,13 +205,13 @@ export const curveTools: GeneratorTool[] = [
     group: "pattern",
     label: "Moire",
     params: [
-      { id: "mode", label: "Jenis", type: "select", default: "lines", options: [
-        { value: "lines", label: "Garis" },
-        { value: "circles", label: "Lingkaran" },
+      { id: "mode", label: "Type", type: "select", default: "lines", options: [
+        { value: "lines", label: "Line" },
+        { value: "circles", label: "Circle" },
       ] },
-      { id: "count", label: "Jumlah garis", type: "number", default: 60, min: 5, max: 300, step: 1 },
-      { id: "angle", label: "Sudut set kedua", type: "number", default: 4, min: 0, max: 90, step: 0.5, digits: 1, suffix: "deg" },
-      { id: "offset", label: "Offset set kedua", type: "number", default: 0.15, min: 0, max: 1, step: 0.01, digits: 2 },
+      { id: "count", label: "Number of lines", type: "number", default: 60, min: 5, max: 300, step: 1 },
+      { id: "angle", label: "Second set angle", type: "number", default: 4, min: 0, max: 90, step: 0.5, digits: 1, suffix: "deg" },
+      { id: "offset", label: "Second set offset", type: "number", default: 0.15, min: 0, max: 1, step: 0.01, digits: 2 },
     ],
     run: (p) => {
       const n = num(p, "count");
@@ -245,15 +245,15 @@ export const curveTools: GeneratorTool[] = [
     group: "pattern",
     label: "Loom (string art)",
     params: [
-      { id: "shape", label: "Bentuk bingkai", type: "select", default: "circle", options: [
-        { value: "circle", label: "Lingkaran" },
-        { value: "square", label: "Persegi" },
+      { id: "shape", label: "Frame shape", type: "select", default: "circle", options: [
+        { value: "circle", label: "Circle" },
+        { value: "square", label: "Rectangle" },
       ] },
-      { id: "pins", label: "Jumlah paku", type: "number", default: 120, min: 6, max: 400, step: 1 },
-      { id: "mult", label: "Pengali", type: "number", default: 2, min: 2, max: 200, step: 1 },
+      { id: "pins", label: "Pin count", type: "number", default: 120, min: 6, max: 400, step: 1 },
+      { id: "mult", label: "Multiplier", type: "number", default: 2, min: 2, max: 200, step: 1 },
       { id: "mode", label: "Mode", type: "select", default: "table", options: [
-        { value: "table", label: "Tabel perkalian" },
-        { value: "chain", label: "Rantai bertahap" },
+        { value: "table", label: "Times table" },
+        { value: "chain", label: "Stepped chain" },
       ] },
     ],
     run: (p) => {
@@ -288,14 +288,14 @@ export const curveTools: GeneratorTool[] = [
     group: "pattern",
     label: "Coil",
     params: [
-      { id: "shape", label: "Jalur", type: "select", default: "line", options: [
-        { value: "line", label: "Garis lurus" },
-        { value: "circle", label: "Lingkaran" },
-        { value: "wave", label: "Gelombang" },
+      { id: "shape", label: "Path", type: "select", default: "line", options: [
+        { value: "line", label: "Straight line" },
+        { value: "circle", label: "Circle" },
+        { value: "wave", label: "Waves" },
       ] },
-      { id: "loops", label: "Jumlah putaran", type: "number", default: 24, min: 2, max: 200, step: 1 },
-      { id: "radius", label: "Radius lilitan", type: "number", default: 0.16, min: 0.02, max: 0.6, step: 0.01, digits: 2 },
-      { id: "lean", label: "Kemiringan", type: "number", default: 0.6, min: 0, max: 1.5, step: 0.05, digits: 2 },
+      { id: "loops", label: "Number of turns", type: "number", default: 24, min: 2, max: 200, step: 1 },
+      { id: "radius", label: "Coil radius", type: "number", default: 0.16, min: 0.02, max: 0.6, step: 0.01, digits: 2 },
+      { id: "lean", label: "Lean", type: "number", default: 0.6, min: 0, max: 1.5, step: 0.05, digits: 2 },
     ],
     run: (p) => {
       const loops = num(p, "loops");
@@ -323,12 +323,12 @@ export const curveTools: GeneratorTool[] = [
   {
     id: "tally",
     group: "pattern",
-    label: "Tally (tanda hitung)",
+    label: "Tally (count marks)",
     params: [
-      { id: "count", label: "Jumlah hitungan", type: "number", default: 50, min: 1, max: 500, step: 1 },
-      { id: "group", label: "Isi per kelompok", type: "number", default: 5, min: 2, max: 10, step: 1 },
-      { id: "cols", label: "Kelompok per baris", type: "number", default: 5, min: 1, max: 20, step: 1 },
-      { id: "jitter", label: "Goyangan tangan", type: "number", default: 0.08, min: 0, max: 0.4, step: 0.01, digits: 2 },
+      { id: "count", label: "Count", type: "number", default: 50, min: 1, max: 500, step: 1 },
+      { id: "group", label: "Marks per group", type: "number", default: 5, min: 2, max: 10, step: 1 },
+      { id: "cols", label: "Groups per row", type: "number", default: 5, min: 1, max: 20, step: 1 },
+      { id: "jitter", label: "Hand wobble", type: "number", default: 0.08, min: 0, max: 0.4, step: 0.01, digits: 2 },
       seedParam(),
     ],
     run: (p, ctx) => {

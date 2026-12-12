@@ -31,7 +31,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
 
       - name: Install dependencies
@@ -42,14 +42,8 @@ jobs:
           npx tsc --noEmit
           npm run lint
 
-      - name: Run project checks
-        run: |
-          npm run check:i18n
-          npm run check:generators
-          npm run check:fonts
-          npm run check:modifiers
-          npm run check:3mf
-          npm run check:offset
+      - name: Run tests
+        run: npm test
 
       - name: Setup Pages
         id: pages

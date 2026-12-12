@@ -22,8 +22,8 @@ export const TRACE_PRESETS: Array<{
 }> = [
   {
     id: "ink",
-    label: "Tinta / line art",
-    hint: "Gambar tinta atau sketsa hitam di atas putih.",
+    label: "Ink / line art",
+    hint: "Ink drawings or black sketches on white.",
     settings: {
       mode: "hybrid",
       autoThreshold: true,
@@ -40,7 +40,7 @@ export const TRACE_PRESETS: Array<{
   {
     id: "logo",
     label: "Logo",
-    hint: "Bentuk tegas, garis luar bersih.",
+    hint: "Bold shapes with clean outlines.",
     settings: {
       mode: "contour",
       autoThreshold: true,
@@ -54,8 +54,8 @@ export const TRACE_PRESETS: Array<{
   },
   {
     id: "pencil",
-    label: "Sketsa pensil",
-    hint: "Goresan tipis dan tidak rata: threshold lokal dan garis tengah.",
+    label: "Pencil sketch",
+    hint: "Thin, uneven strokes: local threshold and centerline.",
     settings: {
       mode: "centerline",
       autoThreshold: true,
@@ -71,8 +71,8 @@ export const TRACE_PRESETS: Array<{
   },
   {
     id: "photo",
-    label: "Foto (hatching)",
-    hint: "Foto atau gambar bernada: arsir bertingkat.",
+    label: "Photo (hatching)",
+    hint: "Photos or tonal images: layered hatching.",
     settings: {
       mode: "hatch",
       blur: 1.5,
@@ -185,7 +185,7 @@ export async function loadGrayImage(file: Blob, maxDim = WORK_MAX_DIM): Promise<
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error(tr("Canvas tidak tersedia di browser ini."));
+  if (!ctx) throw new Error(tr("Canvas is not available in this browser."));
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   ctx.fillStyle = "#fff";
@@ -256,7 +256,7 @@ function getWorker(): Worker | null {
       sentImages.clear();
       for (const [id, p] of pending) {
         pending.delete(id);
-        p.reject(new Error(tr("Worker trace gagal.")));
+        p.reject(new Error(tr("Trace worker failed.")));
       }
     };
     return worker;

@@ -143,7 +143,7 @@ export function hersheyTextPaths(text: string, opts: HersheyTextOptions): Polyli
 
 /** Fonts whose glyphs do not follow ASCII letters; the UI shows a key map for them. */
 export function isChartFont(fontId: string): boolean {
-  return !!FONT_DATA[fontId]?.name.includes("peta tombol");
+  return !!FONT_DATA[fontId]?.name.includes("key map");
 }
 
 export type FontChartEntry = { ch: string; d: string; advance: number };

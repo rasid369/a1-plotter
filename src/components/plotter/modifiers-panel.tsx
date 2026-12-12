@@ -30,11 +30,11 @@ type Props = {
 };
 
 const KINDS: Array<{ value: ModifierKind; label: string }> = [
-  { value: "linear", label: "Array linear" },
-  { value: "radial", label: "Array radial" },
-  { value: "spiral", label: "Array spiral" },
-  { value: "mirror", label: "Array cermin" },
-  { value: "dashes", label: "Garis putus" },
+  { value: "linear", label: "Linear array" },
+  { value: "radial", label: "Radial array" },
+  { value: "spiral", label: "Spiral array" },
+  { value: "mirror", label: "Mirror array" },
+  { value: "dashes", label: "Dashes" },
   { value: "bow", label: "Bow" },
   { value: "bulge", label: "Bulge" },
   { value: "swirl", label: "Swirl" },
@@ -97,10 +97,10 @@ export function ModifiersPanel({ selectedCount, onModifier, onMask }: Props) {
 
   return (
     <>
-      <Section title={t("Array dan modifier")}>
+      <Section title={t("Arrays and modifiers")}>
         <SelectField
           id="mod-kind"
-          label={t("Alat")}
+          label={t("Tools")}
           value={kind}
           options={KINDS.map((k) => ({ value: k.value, label: t(k.label) }))}
           onChange={(v) => setKind(v as ModifierKind)}
@@ -109,30 +109,30 @@ export function ModifiersPanel({ selectedCount, onModifier, onMask }: Props) {
         {kind === "linear" && (
           <>
             <div className="grid grid-cols-2 gap-2">
-              {int("linear", "countX", t("Jumlah X"), 1, MAX_COPIES)}
-              {int("linear", "countY", t("Jumlah Y"), 1, MAX_COPIES)}
+              {int("linear", "countX", t("Count X"), 1, MAX_COPIES)}
+              {int("linear", "countY", t("Count Y"), 1, MAX_COPIES)}
             </div>
             <SegButtons
-              label={t("Jarak")}
+              label={t("Spacing")}
               value={p.linear.spacingMode}
               options={[
-                { value: "gap", label: t("Celah") },
-                { value: "pitch", label: t("Antar pusat") },
+                { value: "gap", label: t("Gap") },
+                { value: "pitch", label: t("Centre to centre") },
               ]}
               onChange={(v) => set("linear", { spacingMode: v })}
             />
             <div className="grid grid-cols-2 gap-2">
-              {num("linear", "spacingX", t("Jarak X"), { suffix: "mm", step: 0.5 })}
-              {num("linear", "spacingY", t("Jarak Y"), { suffix: "mm", step: 0.5 })}
+              {num("linear", "spacingX", t("Spacing X"), { suffix: "mm", step: 0.5 })}
+              {num("linear", "spacingY", t("Spacing Y"), { suffix: "mm", step: 0.5 })}
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {num("linear", "angle", t("Sudut grid"), { suffix: "°", step: 5 })}
-              {num("linear", "rotatePerCopy", t("Putar/salinan"), { suffix: "°", step: 5 })}
-              {num("linear", "scalePerCopy", t("Skala/salinan"), { suffix: "%", step: 5, min: 1, max: 1000 })}
+              {num("linear", "angle", t("Grid angle"), { suffix: "°", step: 5 })}
+              {num("linear", "rotatePerCopy", t("Rotate/copy"), { suffix: "°", step: 5 })}
+              {num("linear", "scalePerCopy", t("Scale/copy"), { suffix: "%", step: 5, min: 1, max: 1000 })}
             </div>
             <ToggleRow
               id="mod-linear-brick"
-              label={t("Baris selang-seling (bata)")}
+              label={t("Staggered rows (brick)")}
               checked={p.linear.brick}
               onChange={(v) => set("linear", { brick: v })}
             />
@@ -142,18 +142,18 @@ export function ModifiersPanel({ selectedCount, onModifier, onMask }: Props) {
         {kind === "radial" && (
           <>
             <div className="grid grid-cols-2 gap-2">
-              {int("radial", "count", t("Jumlah"), 1, MAX_COPIES)}
-              {num("radial", "sweep", t("Sapuan"), { suffix: "°", step: 15, min: -720, max: 720 })}
+              {int("radial", "count", t("Count"), 1, MAX_COPIES)}
+              {num("radial", "sweep", t("Sweep"), { suffix: "°", step: 15, min: -720, max: 720 })}
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {num("radial", "startAngle", t("Sudut awal"), { suffix: "°", step: 5 })}
-              {num("radial", "pivotX", t("Pusat X"), { suffix: "mm", step: 1 })}
-              {num("radial", "pivotY", t("Pusat Y"), { suffix: "mm", step: 1 })}
+              {num("radial", "startAngle", t("Start angle"), { suffix: "°", step: 5 })}
+              {num("radial", "pivotX", t("Centre X"), { suffix: "mm", step: 1 })}
+              {num("radial", "pivotY", t("Centre Y"), { suffix: "mm", step: 1 })}
             </div>
-            {num("radial", "scalePerCopy", t("Skala/salinan"), { suffix: "%", step: 5, min: 1, max: 1000 })}
+            {num("radial", "scalePerCopy", t("Scale/copy"), { suffix: "%", step: 5, min: 1, max: 1000 })}
             <ToggleRow
               id="mod-radial-rot"
-              label={t("Putar salinan mengikuti lingkaran")}
+              label={t("Rotate copies along the circle")}
               checked={p.radial.rotateCopies}
               onChange={(v) => set("radial", { rotateCopies: v })}
             />
@@ -163,22 +163,22 @@ export function ModifiersPanel({ selectedCount, onModifier, onMask }: Props) {
         {kind === "spiral" && (
           <>
             <div className="grid grid-cols-2 gap-2">
-              {int("spiral", "count", t("Jumlah"), 2, MAX_COPIES)}
-              {num("spiral", "turns", t("Putaran"), { step: 0.25, min: -50, max: 50, digits: 2 })}
+              {int("spiral", "count", t("Count"), 2, MAX_COPIES)}
+              {num("spiral", "turns", t("Turns"), { step: 0.25, min: -50, max: 50, digits: 2 })}
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {num("spiral", "startRadius", t("Radius awal"), { suffix: "mm", step: 1 })}
-              {num("spiral", "endRadius", t("Radius akhir"), { suffix: "mm", step: 1 })}
-              {num("spiral", "startAngle", t("Sudut awal"), { suffix: "°", step: 5 })}
+              {num("spiral", "startRadius", t("Start radius"), { suffix: "mm", step: 1 })}
+              {num("spiral", "endRadius", t("End radius"), { suffix: "mm", step: 1 })}
+              {num("spiral", "startAngle", t("Start angle"), { suffix: "°", step: 5 })}
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {num("spiral", "scaleStart", t("Skala awal"), { suffix: "%", step: 5, min: 1, max: 1000 })}
-              {num("spiral", "scaleEnd", t("Skala akhir"), { suffix: "%", step: 5, min: 1, max: 1000 })}
-              {num("spiral", "rotatePerCopy", t("Putar/salinan"), { suffix: "°", step: 5 })}
+              {num("spiral", "scaleStart", t("Start scale"), { suffix: "%", step: 5, min: 1, max: 1000 })}
+              {num("spiral", "scaleEnd", t("End scale"), { suffix: "%", step: 5, min: 1, max: 1000 })}
+              {num("spiral", "rotatePerCopy", t("Rotate/copy"), { suffix: "°", step: 5 })}
             </div>
             <ToggleRow
               id="mod-spiral-rot"
-              label={t("Putar salinan mengikuti spiral")}
+              label={t("Rotate copies along the spiral")}
               checked={p.spiral.rotateCopies}
               onChange={(v) => set("spiral", { rotateCopies: v })}
             />
@@ -191,8 +191,8 @@ export function ModifiersPanel({ selectedCount, onModifier, onMask }: Props) {
               label={t("Mode")}
               value={p.mirror.mode}
               options={[
-                { value: "axis", label: t("Sumbu") },
-                { value: "kaleidoscope", label: t("Kaleidoskop") },
+                { value: "axis", label: t("Axis") },
+                { value: "kaleidoscope", label: t("Kaleidoscope") },
               ]}
               onChange={(v) => set("mirror", { mode: v })}
             />
@@ -200,31 +200,31 @@ export function ModifiersPanel({ selectedCount, onModifier, onMask }: Props) {
               <>
                 <SelectField
                   id="mod-mirror-axis"
-                  label={t("Sumbu cermin")}
+                  label={t("Mirror axis")}
                   value={p.mirror.axis}
                   options={[
-                    { value: "vertical", label: t("Vertikal") },
+                    { value: "vertical", label: t("Vertical") },
                     { value: "horizontal", label: t("Horizontal") },
-                    { value: "both", label: t("Keduanya") },
-                    { value: "custom", label: t("Sudut bebas") },
+                    { value: "both", label: t("Both") },
+                    { value: "custom", label: t("Free angle") },
                   ]}
                   onChange={(v) => set("mirror", { axis: v as MirrorAxis })}
                 />
                 <div className="grid grid-cols-2 gap-2">
                   {p.mirror.axis === "custom" &&
-                    num("mirror", "angle", t("Sudut sumbu"), { suffix: "°", step: 5 })}
-                  {num("mirror", "offset", t("Jarak sumbu dari pusat"), { suffix: "mm", step: 0.5 })}
+                    num("mirror", "angle", t("Axis angle"), { suffix: "°", step: 5 })}
+                  {num("mirror", "offset", t("Axis distance from centre"), { suffix: "mm", step: 0.5 })}
                 </div>
               </>
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-2">
-                  {int("mirror", "slices", t("Jumlah irisan"), 2, 64)}
-                  {num("mirror", "angle", t("Sudut sumbu"), { suffix: "°", step: 5 })}
+                  {int("mirror", "slices", t("Slice count"), 2, 64)}
+                  {num("mirror", "angle", t("Axis angle"), { suffix: "°", step: 5 })}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  {num("mirror", "pivotX", t("Pusat X"), { suffix: "mm", step: 1 })}
-                  {num("mirror", "pivotY", t("Pusat Y"), { suffix: "mm", step: 1 })}
+                  {num("mirror", "pivotX", t("Centre X"), { suffix: "mm", step: 1 })}
+                  {num("mirror", "pivotY", t("Centre Y"), { suffix: "mm", step: 1 })}
                 </div>
               </>
             )}
@@ -234,44 +234,44 @@ export function ModifiersPanel({ selectedCount, onModifier, onMask }: Props) {
         {kind === "dashes" && (
           <>
             <div className="grid grid-cols-2 gap-2">
-              {num("dashes", "dash", t("Panjang garis"), { suffix: "mm", step: 0.5, min: 0.05, max: 500, digits: 2 })}
-              {num("dashes", "gap", t("Celah"), { suffix: "mm", step: 0.5, min: 0, max: 500, digits: 2 })}
+              {num("dashes", "dash", t("Dash length"), { suffix: "mm", step: 0.5, min: 0.05, max: 500, digits: 2 })}
+              {num("dashes", "gap", t("Gap"), { suffix: "mm", step: 0.5, min: 0, max: 500, digits: 2 })}
             </div>
             <SelectField
               id="mod-dash-start"
-              label={t("Mulai dari")}
+              label={t("Start at")}
               value={p.dashes.start}
               options={[
-                { value: "start", label: t("Awal path") },
-                { value: "center", label: t("Tengah path") },
-                { value: "symmetric", label: t("Simetris (ujung selalu garis)") },
+                { value: "start", label: t("Path start") },
+                { value: "center", label: t("Path centre") },
+                { value: "symmetric", label: t("Symmetric (ends always on a dash)") },
               ]}
               onChange={(v) => set("dashes", { start: v as "start" | "center" | "symmetric" })}
             />
-            {num("dashes", "offset", t("Geser pola"), { suffix: "mm", step: 0.5 })}
+            {num("dashes", "offset", t("Pattern shift"), { suffix: "mm", step: 0.5 })}
           </>
         )}
 
         {kind === "bow" && (
           <>
             <SegButtons
-              label={t("Sumbu lengkung")}
+              label={t("Bend axis")}
               value={p.bow.axis}
               options={[
-                { value: "x", label: t("Mendatar") },
-                { value: "y", label: t("Tegak") },
+                { value: "x", label: t("Horizontal") },
+                { value: "y", label: t("Vertical") },
               ]}
               onChange={(v) => set("bow", { axis: v })}
             />
             <div className="grid grid-cols-2 gap-2">
-              {num("bow", "amount", t("Jumlah lengkung"), { suffix: "mm", step: 1, min: -500, max: 500 })}
+              {num("bow", "amount", t("Bend amount"), { suffix: "mm", step: 1, min: -500, max: 500 })}
               <SelectField
                 id="mod-bow-curve"
-                label={t("Kurva")}
+                label={t("Curve")}
                 value={p.bow.curve}
                 options={[
                   { value: "parabola", label: t("Parabola") },
-                  { value: "sine", label: t("Sinus") },
+                  { value: "sine", label: t("Sine") },
                 ]}
                 onChange={(v) => set("bow", { curve: v as "parabola" | "sine" })}
               />
@@ -282,12 +282,12 @@ export function ModifiersPanel({ selectedCount, onModifier, onMask }: Props) {
         {kind === "bulge" && (
           <>
             <div className="grid grid-cols-2 gap-2">
-              {num("bulge", "strength", t("Kekuatan"), { suffix: "%", step: 10, min: -90, max: 500, digits: 0 })}
-              {num("bulge", "radius", t("Radius (0 = otomatis)"), { suffix: "mm", step: 1, min: 0, max: 1000 })}
+              {num("bulge", "strength", t("Strength"), { suffix: "%", step: 10, min: -90, max: 500, digits: 0 })}
+              {num("bulge", "radius", t("Radius (0 = auto)"), { suffix: "mm", step: 1, min: 0, max: 1000 })}
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {num("bulge", "centerX", t("Pusat X"), { suffix: "mm", step: 1 })}
-              {num("bulge", "centerY", t("Pusat Y"), { suffix: "mm", step: 1 })}
+              {num("bulge", "centerX", t("Centre X"), { suffix: "mm", step: 1 })}
+              {num("bulge", "centerY", t("Centre Y"), { suffix: "mm", step: 1 })}
             </div>
           </>
         )}
@@ -295,21 +295,21 @@ export function ModifiersPanel({ selectedCount, onModifier, onMask }: Props) {
         {kind === "swirl" && (
           <>
             <div className="grid grid-cols-2 gap-2">
-              {num("swirl", "angle", t("Sudut"), { suffix: "°", step: 15, min: -3600, max: 3600, digits: 0 })}
-              {num("swirl", "radius", t("Radius (0 = otomatis)"), { suffix: "mm", step: 1, min: 0, max: 1000 })}
+              {num("swirl", "angle", t("Angle"), { suffix: "°", step: 15, min: -3600, max: 3600, digits: 0 })}
+              {num("swirl", "radius", t("Radius (0 = auto)"), { suffix: "mm", step: 1, min: 0, max: 1000 })}
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {num("swirl", "centerX", t("Pusat X"), { suffix: "mm", step: 1 })}
-              {num("swirl", "centerY", t("Pusat Y"), { suffix: "mm", step: 1 })}
+              {num("swirl", "centerX", t("Centre X"), { suffix: "mm", step: 1 })}
+              {num("swirl", "centerY", t("Centre Y"), { suffix: "mm", step: 1 })}
             </div>
             <SelectField
               id="mod-swirl-falloff"
-              label={t("Peluruhan")}
+              label={t("Falloff")}
               value={p.swirl.falloff}
               options={[
-                { value: "smooth", label: t("Halus") },
+                { value: "smooth", label: t("Smooth") },
                 { value: "linear", label: t("Linear") },
-                { value: "none", label: t("Tanpa (seragam)") },
+                { value: "none", label: t("None (uniform)") },
               ]}
               onChange={(v) => set("swirl", { falloff: v as "linear" | "smooth" | "none" })}
             />
@@ -319,7 +319,7 @@ export function ModifiersPanel({ selectedCount, onModifier, onMask }: Props) {
         {kind === "ripple" && (
           <>
             <SegButtons
-              label={t("Jenis")}
+              label={t("Type")}
               value={p.ripple.kind}
               options={[
                 { value: "linear", label: t("Linear") },
@@ -328,18 +328,18 @@ export function ModifiersPanel({ selectedCount, onModifier, onMask }: Props) {
               onChange={(v) => set("ripple", { kind: v })}
             />
             <div className="grid grid-cols-2 gap-2">
-              {num("ripple", "amplitude", t("Amplitudo"), { suffix: "mm", step: 0.5, min: -200, max: 200, digits: 2 })}
-              {num("ripple", "wavelength", t("Panjang gelombang"), { suffix: "mm", step: 1, min: 0.5, max: 500 })}
+              {num("ripple", "amplitude", t("Amplitude"), { suffix: "mm", step: 0.5, min: -200, max: 200, digits: 2 })}
+              {num("ripple", "wavelength", t("Wavelength"), { suffix: "mm", step: 1, min: 0.5, max: 500 })}
             </div>
             <div className="grid grid-cols-2 gap-2">
               {p.ripple.kind === "linear" &&
-                num("ripple", "direction", t("Arah gelombang"), { suffix: "°", step: 5 })}
-              {num("ripple", "phase", t("Fase"), { suffix: "°", step: 15 })}
+                num("ripple", "direction", t("Wave direction"), { suffix: "°", step: 5 })}
+              {num("ripple", "phase", t("Phase"), { suffix: "°", step: 15 })}
             </div>
             {p.ripple.kind === "radial" && (
               <div className="grid grid-cols-2 gap-2">
-                {num("ripple", "centerX", t("Pusat X"), { suffix: "mm", step: 1 })}
-                {num("ripple", "centerY", t("Pusat Y"), { suffix: "mm", step: 1 })}
+                {num("ripple", "centerX", t("Centre X"), { suffix: "mm", step: 1 })}
+                {num("ripple", "centerY", t("Centre Y"), { suffix: "mm", step: 1 })}
               </div>
             )}
           </>
@@ -347,7 +347,7 @@ export function ModifiersPanel({ selectedCount, onModifier, onMask }: Props) {
 
         <ToggleRow
           id="mod-replace"
-          label={t("Ganti objek asal")}
+          label={t("Replace original")}
           checked={replace}
           onChange={setReplace}
         />
@@ -355,23 +355,23 @@ export function ModifiersPanel({ selectedCount, onModifier, onMask }: Props) {
           tone="primary"
           onClick={() => onModifier(kind, params[kind], replace)}
         >
-          {t("Terapkan")}
+          {t("Apply")}
         </ActionButton>
       </Section>
 
-      <Section title={t("Topeng (Mask)")}>
+      <Section title={t("Mask")}>
         <SegButtons
-          label={t("Pertahankan")}
+          label={t("Keep")}
           value={mask.keep}
           options={[
-            { value: "inside", label: t("Bagian dalam") },
-            { value: "outside", label: t("Bagian luar") },
+            { value: "inside", label: t("Inside") },
+            { value: "outside", label: t("Outside") },
           ]}
           onChange={(v) => setMask({ keep: v })}
         />
         <ToggleRow
           id="mask-replace"
-          label={t("Ganti objek asal")}
+          label={t("Replace original")}
           checked={maskReplace}
           onChange={setMaskReplace}
         />
@@ -380,13 +380,13 @@ export function ModifiersPanel({ selectedCount, onModifier, onMask }: Props) {
           disabled={selectedCount < 2}
           onClick={() => onMask(mask, maskReplace)}
         >
-          {t("Terapkan topeng")}
+          {t("Apply mask")}
         </ActionButton>
         <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
           {selectedCount < 2
-            ? t("Pilih dua objek atau lebih (tahan Shift saat klik).")
+            ? t("Select two or more objects (hold Shift while clicking).")
             : t(
-                "Objek paling atas (bentuk tertutup) menjadi topeng yang memotong objek di bawahnya.",
+                "The topmost object (a closed shape) becomes a mask that cuts the objects below it.",
               )}
         </p>
       </Section>

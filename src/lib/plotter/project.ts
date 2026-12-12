@@ -79,11 +79,11 @@ export function parseProject(text: string): {
 } {
   const data: unknown = JSON.parse(text);
   if (!isObject(data) || data.app !== "a1-plotter" || !isObject(data.doc)) {
-    throw new Error(tr("Bukan file proyek A1 Plotter."));
+    throw new Error(tr("Not an A1 Plotter project file."));
   }
   const doc = data.doc;
   if (!Array.isArray(doc.objects) || !doc.objects.every(validObject)) {
-    throw new Error(tr("Isi proyek rusak."));
+    throw new Error(tr("The project contents are corrupted."));
   }
   const machine = stripMachineComments({
     ...DEFAULT_MACHINE,
@@ -91,7 +91,7 @@ export function parseProject(text: string): {
   });
   return {
     doc: {
-      name: typeof doc.name === "string" ? doc.name : tr("Proyek"),
+      name: typeof doc.name === "string" ? doc.name : tr("Project"),
       objects: doc.objects as PlotObject[],
       ...(isObject(doc.paper) ? { paper: doc.paper as PlotDocument["paper"] } : {}),
       ...(Array.isArray(doc.pens) && doc.pens.length ? { pens: doc.pens as PlotDocument["pens"] } : {}),

@@ -30,12 +30,12 @@ async function tick(ctx: GenContext, i: number, total: number, every: number) {
 const growth: GeneratorTool = {
   id: "growth",
   group: "generative",
-  label: "Growth (garis tumbuh)",
+  label: "Growth (growing line)",
   params: [
-    { id: "iterations", label: "Iterasi", type: "number", default: 260, min: 40, max: 1200, step: 10 },
-    { id: "maxNodes", label: "Maks. titik", type: "number", default: 2500, min: 200, max: 8000, step: 100 },
-    { id: "repel", label: "Tolakan", type: "number", default: 1, min: 0.2, max: 3, step: 0.1, digits: 1 },
-    { id: "trail", label: "Jejak (jumlah cincin)", type: "number", default: 1, min: 1, max: 24, step: 1 },
+    { id: "iterations", label: "Iterations", type: "number", default: 260, min: 40, max: 1200, step: 10 },
+    { id: "maxNodes", label: "Max points", type: "number", default: 2500, min: 200, max: 8000, step: 100 },
+    { id: "repel", label: "Repulsion", type: "number", default: 1, min: 0.2, max: 3, step: 0.1, digits: 1 },
+    { id: "trail", label: "Trail (ring count)", type: "number", default: 1, min: 1, max: 24, step: 1 },
     seedParam(),
   ],
   run: async (p, ctx) => {
@@ -117,17 +117,17 @@ const growth: GeneratorTool = {
 const turing: GeneratorTool = {
   id: "turing",
   group: "generative",
-  label: "Turing (reaksi-difusi)",
+  label: "Turing (reaction-diffusion)",
   params: [
-    { id: "preset", label: "Pola", type: "select", default: "worms", options: [
-      { value: "spots", label: "Bintik" },
-      { value: "worms", label: "Cacing" },
-      { value: "maze", label: "Labirin" },
-      { value: "coral", label: "Karang" },
+    { id: "preset", label: "Pattern", type: "select", default: "worms", options: [
+      { value: "spots", label: "Spots" },
+      { value: "worms", label: "Worms" },
+      { value: "maze", label: "Maze" },
+      { value: "coral", label: "Coral" },
     ] },
-    { id: "grid", label: "Resolusi grid", type: "number", default: 110, min: 40, max: 200, step: 10 },
-    { id: "steps", label: "Langkah simulasi", type: "number", default: 5000, min: 1000, max: 20000, step: 500 },
-    { id: "levels", label: "Jumlah kontur", type: "number", default: 2, min: 1, max: 6, step: 1 },
+    { id: "grid", label: "Grid resolution", type: "number", default: 110, min: 40, max: 200, step: 10 },
+    { id: "steps", label: "Simulation steps", type: "number", default: 5000, min: 1000, max: 20000, step: 500 },
+    { id: "levels", label: "Contour count", type: "number", default: 2, min: 1, max: 6, step: 1 },
     seedParam(),
   ],
   run: async (p, ctx) => {
@@ -203,9 +203,9 @@ const crystal: GeneratorTool = {
   group: "generative",
   label: "Crystal (DLA)",
   params: [
-    { id: "particles", label: "Jumlah partikel", type: "number", default: 1800, min: 200, max: 8000, step: 100 },
-    { id: "stick", label: "Peluang menempel", type: "number", default: 0.9, min: 0.1, max: 1, step: 0.05, digits: 2 },
-    { id: "symmetry", label: "Simetri", type: "number", default: 1, min: 1, max: 12, step: 1 },
+    { id: "particles", label: "Particle count", type: "number", default: 1800, min: 200, max: 8000, step: 100 },
+    { id: "stick", label: "Stick probability", type: "number", default: 0.9, min: 0.1, max: 1, step: 0.05, digits: 2 },
+    { id: "symmetry", label: "Symmetry", type: "number", default: 1, min: 1, max: 12, step: 1 },
     seedParam(),
   ],
   run: async (p, ctx) => {
@@ -282,10 +282,10 @@ const marbling: GeneratorTool = {
   group: "generative",
   label: "Marbling",
   params: [
-    { id: "lines", label: "Jumlah garis", type: "number", default: 70, min: 10, max: 200, step: 1 },
-    { id: "drops", label: "Tetes tinta", type: "number", default: 6, min: 0, max: 40, step: 1 },
-    { id: "combs", label: "Sapuan sisir", type: "number", default: 3, min: 0, max: 12, step: 1 },
-    { id: "radius", label: "Ukuran tetes", type: "number", default: 0.14, min: 0.05, max: 0.5, step: 0.01, digits: 2 },
+    { id: "lines", label: "Number of lines", type: "number", default: 70, min: 10, max: 200, step: 1 },
+    { id: "drops", label: "Ink drops", type: "number", default: 6, min: 0, max: 40, step: 1 },
+    { id: "combs", label: "Comb strokes", type: "number", default: 3, min: 0, max: 12, step: 1 },
+    { id: "radius", label: "Drop size", type: "number", default: 0.14, min: 0.05, max: 0.5, step: 0.01, digits: 2 },
     seedParam(),
   ],
   run: async (p, ctx) => {
@@ -337,11 +337,11 @@ const spinArt: GeneratorTool = {
   group: "generative",
   label: "Spin Art",
   params: [
-    { id: "arms", label: "Jumlah lengan", type: "number", default: 120, min: 10, max: 400, step: 5 },
-    { id: "twist", label: "Putaran", type: "number", default: 1.2, min: 0, max: 6, step: 0.1, digits: 1 },
-    { id: "curve", label: "Kelengkungan", type: "number", default: 1.6, min: 0.5, max: 4, step: 0.1, digits: 1 },
-    { id: "wobble", label: "Goyangan", type: "number", default: 0.25, min: 0, max: 1, step: 0.05, digits: 2 },
-    { id: "rings", label: "Cincin tengah kosong", type: "number", default: 0.08, min: 0, max: 0.5, step: 0.01, digits: 2 },
+    { id: "arms", label: "Arm count", type: "number", default: 120, min: 10, max: 400, step: 5 },
+    { id: "twist", label: "Turns", type: "number", default: 1.2, min: 0, max: 6, step: 0.1, digits: 1 },
+    { id: "curve", label: "Curvature", type: "number", default: 1.6, min: 0.5, max: 4, step: 0.1, digits: 1 },
+    { id: "wobble", label: "Wobble", type: "number", default: 0.25, min: 0, max: 1, step: 0.05, digits: 2 },
+    { id: "rings", label: "Empty centre radius", type: "number", default: 0.08, min: 0, max: 0.5, step: 0.01, digits: 2 },
     seedParam(),
   ],
   run: (p, ctx) => {
@@ -374,14 +374,14 @@ const fern: GeneratorTool = {
   group: "generative",
   label: "Fern (IFS)",
   params: [
-    { id: "preset", label: "Bentuk", type: "select", default: "fern", options: [
-      { value: "fern", label: "Pakis" },
-      { value: "tree", label: "Pohon fraktal" },
-      { value: "frond", label: "Daun palma" },
+    { id: "preset", label: "Shape", type: "select", default: "fern", options: [
+      { value: "fern", label: "Fern" },
+      { value: "tree", label: "Fractal tree" },
+      { value: "frond", label: "Palm frond" },
     ] },
-    { id: "depth", label: "Kedalaman", type: "number", default: 9, min: 3, max: 14, step: 1 },
-    { id: "detail", label: "Ukuran terkecil", type: "number", default: 0.012, min: 0.003, max: 0.05, step: 0.001, digits: 3 },
-    { id: "bend", label: "Lengkung", type: "number", default: 0, min: -20, max: 20, step: 1, suffix: "deg" },
+    { id: "depth", label: "Depth", type: "number", default: 9, min: 3, max: 14, step: 1 },
+    { id: "detail", label: "Smallest size", type: "number", default: 0.012, min: 0.003, max: 0.05, step: 0.001, digits: 3 },
+    { id: "bend", label: "Bend", type: "number", default: 0, min: -20, max: 20, step: 1, suffix: "deg" },
   ],
   run: (p) => {
     type M = [number, number, number, number, number, number];
@@ -439,12 +439,12 @@ const fern: GeneratorTool = {
 const circuit: GeneratorTool = {
   id: "circuit",
   group: "generative",
-  label: "Circuit (jalur sirkuit)",
+  label: "Circuit (circuit traces)",
   params: [
-    { id: "traces", label: "Jumlah jalur", type: "number", default: 90, min: 5, max: 400, step: 5 },
-    { id: "cells", label: "Ukuran grid", type: "number", default: 60, min: 20, max: 140, step: 5 },
-    { id: "turn", label: "Peluang belok", type: "number", default: 0.18, min: 0, max: 0.6, step: 0.02, digits: 2 },
-    { id: "pads", label: "Bantalan di ujung", type: "toggle", default: true },
+    { id: "traces", label: "Trace count", type: "number", default: 90, min: 5, max: 400, step: 5 },
+    { id: "cells", label: "Grid size", type: "number", default: 60, min: 20, max: 140, step: 5 },
+    { id: "turn", label: "Turn probability", type: "number", default: 0.18, min: 0, max: 0.6, step: 0.02, digits: 2 },
+    { id: "pads", label: "Pads at ends", type: "toggle", default: true },
     seedParam(),
   ],
   run: (p, ctx) => {
@@ -508,13 +508,13 @@ const attractor: GeneratorTool = {
   group: "generative",
   label: "Attractor",
   params: [
-    { id: "type", label: "Jenis", type: "select", default: "lorenz", options: [
+    { id: "type", label: "Type", type: "select", default: "lorenz", options: [
       { value: "lorenz", label: "Lorenz" },
       { value: "clifford", label: "Clifford" },
       { value: "dejong", label: "De Jong" },
       { value: "aizawa", label: "Aizawa" },
     ] },
-    { id: "points", label: "Jumlah titik", type: "number", default: 12000, min: 1000, max: 120000, step: 1000 },
+    { id: "points", label: "Dot count", type: "number", default: 12000, min: 1000, max: 120000, step: 1000 },
     { id: "a", label: "Parameter a", type: "number", default: -1.4, min: -3, max: 3, step: 0.05, digits: 2 },
     { id: "b", label: "Parameter b", type: "number", default: 1.6, min: -3, max: 3, step: 0.05, digits: 2 },
     { id: "c", label: "Parameter c", type: "number", default: 1, min: -3, max: 3, step: 0.05, digits: 2 },
@@ -577,13 +577,13 @@ const attractor: GeneratorTool = {
 const meander: GeneratorTool = {
   id: "meander",
   group: "generative",
-  label: "Meander (sungai berkelok)",
+  label: "Meander (winding river)",
   params: [
-    { id: "angle", label: "Sudut belok maksimum", type: "number", default: 110, min: 20, max: 140, step: 5, suffix: "deg" },
-    { id: "cycles", label: "Jumlah lengkungan", type: "number", default: 4, min: 1, max: 12, step: 1 },
-    { id: "banks", label: "Jumlah garis paralel", type: "number", default: 5, min: 1, max: 24, step: 1 },
-    { id: "gap", label: "Jarak antar garis", type: "number", default: 0.06, min: 0.01, max: 0.3, step: 0.01, digits: 2 },
-    { id: "skew", label: "Kemiringan bentuk", type: "number", default: 0.05, min: -0.3, max: 0.3, step: 0.01, digits: 2 },
+    { id: "angle", label: "Max turning angle", type: "number", default: 110, min: 20, max: 140, step: 5, suffix: "deg" },
+    { id: "cycles", label: "Bend count", type: "number", default: 4, min: 1, max: 12, step: 1 },
+    { id: "banks", label: "Parallel line count", type: "number", default: 5, min: 1, max: 24, step: 1 },
+    { id: "gap", label: "Line gap", type: "number", default: 0.06, min: 0.01, max: 0.3, step: 0.01, digits: 2 },
+    { id: "skew", label: "Shape skew", type: "number", default: 0.05, min: -0.3, max: 0.3, step: 0.01, digits: 2 },
   ],
   run: (p) => {
     const w = num(p, "angle") * DEG;
@@ -619,12 +619,12 @@ const meander: GeneratorTool = {
 const wake: GeneratorTool = {
   id: "wake",
   group: "generative",
-  label: "Wake (riak jejak kapal)",
+  label: "Wake (ship wake ripples)",
   params: [
-    { id: "count", label: "Jumlah gelombang", type: "number", default: 36, min: 6, max: 120, step: 1 },
-    { id: "speed", label: "Rasio kecepatan", type: "number", default: 0.34, min: 0.1, max: 0.9, step: 0.01, digits: 2 },
-    { id: "sway", label: "Lekukan jalur", type: "number", default: 0.25, min: 0, max: 1, step: 0.05, digits: 2 },
-    { id: "clip", label: "Hanya sisi belakang", type: "toggle", default: true },
+    { id: "count", label: "Wave count", type: "number", default: 36, min: 6, max: 120, step: 1 },
+    { id: "speed", label: "Speed ratio", type: "number", default: 0.34, min: 0.1, max: 0.9, step: 0.01, digits: 2 },
+    { id: "sway", label: "Path sway", type: "number", default: 0.25, min: 0, max: 1, step: 0.05, digits: 2 },
+    { id: "clip", label: "Rear side only", type: "toggle", default: true },
   ],
   run: (p) => {
     const n = Math.round(num(p, "count"));
@@ -654,12 +654,12 @@ const wake: GeneratorTool = {
 const deflection: GeneratorTool = {
   id: "deflection",
   group: "generative",
-  label: "Deflection (aliran terbelok)",
+  label: "Deflection (deflected flow)",
   params: [
-    { id: "lines", label: "Jumlah garis alir", type: "number", default: 60, min: 10, max: 200, step: 1 },
-    { id: "obstacles", label: "Jumlah penghalang", type: "number", default: 4, min: 1, max: 14, step: 1 },
-    { id: "size", label: "Ukuran penghalang", type: "number", default: 0.18, min: 0.05, max: 0.4, step: 0.01, digits: 2 },
-    { id: "show", label: "Gambar penghalang", type: "toggle", default: true },
+    { id: "lines", label: "Streamline count", type: "number", default: 60, min: 10, max: 200, step: 1 },
+    { id: "obstacles", label: "Obstacle count", type: "number", default: 4, min: 1, max: 14, step: 1 },
+    { id: "size", label: "Obstacle size", type: "number", default: 0.18, min: 0.05, max: 0.4, step: 0.01, digits: 2 },
+    { id: "show", label: "Draw obstacles", type: "toggle", default: true },
     seedParam(),
   ],
   run: (p, ctx) => {
@@ -715,14 +715,14 @@ const bloom: GeneratorTool = {
   group: "generative",
   label: "Bloom (phyllotaxis)",
   params: [
-    { id: "style", label: "Gaya", type: "select", default: "petals", options: [
-      { value: "petals", label: "Kelopak" },
-      { value: "circles", label: "Lingkaran" },
-      { value: "spirals", label: "Garis spiral" },
+    { id: "style", label: "Style", type: "select", default: "petals", options: [
+      { value: "petals", label: "Petals" },
+      { value: "circles", label: "Circle" },
+      { value: "spirals", label: "Spiral lines" },
     ] },
-    { id: "count", label: "Jumlah elemen", type: "number", default: 220, min: 20, max: 1200, step: 10 },
-    { id: "angle", label: "Sudut emas", type: "number", default: 137.508, min: 90, max: 180, step: 0.001, digits: 3, suffix: "deg" },
-    { id: "lag", label: "Jarak spiral", type: "number", default: 21, min: 2, max: 89, step: 1 },
+    { id: "count", label: "Element count", type: "number", default: 220, min: 20, max: 1200, step: 10 },
+    { id: "angle", label: "Golden angle", type: "number", default: 137.508, min: 90, max: 180, step: 0.001, digits: 3, suffix: "deg" },
+    { id: "lag", label: "Spiral lag", type: "number", default: 21, min: 2, max: 89, step: 1 },
   ],
   run: (p) => {
     const style = str(p, "style");
@@ -766,15 +766,15 @@ const bloom: GeneratorTool = {
 const pebbles: GeneratorTool = {
   id: "pebbles",
   group: "generative",
-  label: "Pebbles (kerikil)",
+  label: "Pebbles",
   params: [
-    { id: "count", label: "Jumlah maksimum", type: "number", default: 260, min: 20, max: 1500, step: 10 },
-    { id: "min", label: "Radius minimum", type: "number", default: 0.02, min: 0.005, max: 0.1, step: 0.005, digits: 3 },
-    { id: "max", label: "Radius maksimum", type: "number", default: 0.12, min: 0.03, max: 0.4, step: 0.005, digits: 3 },
-    { id: "rough", label: "Ketidakteraturan", type: "number", default: 0.12, min: 0, max: 0.4, step: 0.01, digits: 2 },
-    { id: "shape", label: "Wadah", type: "select", default: "circle", options: [
-      { value: "circle", label: "Lingkaran" },
-      { value: "square", label: "Persegi" },
+    { id: "count", label: "Maximum count", type: "number", default: 260, min: 20, max: 1500, step: 10 },
+    { id: "min", label: "Minimum radius", type: "number", default: 0.02, min: 0.005, max: 0.1, step: 0.005, digits: 3 },
+    { id: "max", label: "Maximum radius", type: "number", default: 0.12, min: 0.03, max: 0.4, step: 0.005, digits: 3 },
+    { id: "rough", label: "Irregularity", type: "number", default: 0.12, min: 0, max: 0.4, step: 0.01, digits: 2 },
+    { id: "shape", label: "Container", type: "select", default: "circle", options: [
+      { value: "circle", label: "Circle" },
+      { value: "square", label: "Rectangle" },
     ] },
     seedParam(),
   ],

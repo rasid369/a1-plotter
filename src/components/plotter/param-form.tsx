@@ -101,8 +101,8 @@ export function ParamForm({ idPrefix, params, values, onChange }: Props) {
             </div>
             <button
               type="button"
-              title={t("Acak seed")}
-              aria-label={t("Acak seed")}
+              title={t("Randomize seed")}
+              aria-label={t("Randomize seed")}
               onClick={() => onChange(p.id, randomSeed())}
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--editor-line-strong)] bg-[var(--editor-panel-2)] text-[var(--editor-muted)] transition-colors hover:text-[var(--editor-text)]"
             >

@@ -83,10 +83,10 @@ export function AdvancedPanel({
 
   return (
     <>
-      <Section title={t("Modifier lanjutan")}>
+      <Section title={t("Advanced modifiers")}>
         <SelectField
           id="adv-tool"
-          label={t("Alat")}
+          label={t("Tools")}
           value={tool.id}
           options={ADV_MODIFIERS.map((x) => ({ value: x.id, label: t(x.label) }))}
           onChange={setToolId}
@@ -106,7 +106,7 @@ export function AdvancedPanel({
         {tool.layer !== "under" && (
           <ToggleRow
             id="adv-replace"
-            label={t("Ganti objek asal")}
+            label={t("Replace original")}
             checked={replace}
             onChange={setReplace}
           />
@@ -116,19 +116,19 @@ export function AdvancedPanel({
           disabled={selectedCount < need}
           onClick={() => onAdvanced(tool, values, replace)}
         >
-          {t("Terapkan")}
+          {t("Apply")}
         </ActionButton>
         <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
           {tool.input === "pair"
-            ? t("Pilih dua objek: bentuk awal dan bentuk akhir (tahan Shift saat klik).")
-            : t("Berlaku untuk setiap objek yang dipilih.")}
+            ? t("Select two objects: the start shape and the end shape (hold Shift while clicking).")
+            : t("Applies to every selected object.")}
         </p>
       </Section>
 
-      <Section title={t("Palet pena")}>
+      <Section title={t("Pen palette")}>
         <SelectField
           id="adv-palette"
-          label={t("Preset warna")}
+          label={t("Colour preset")}
           value={palette.id}
           options={PEN_PALETTES.map((x) => ({ value: x.id, label: t(x.label) }))}
           onChange={setPaletteId}
@@ -144,19 +144,19 @@ export function AdvancedPanel({
         </div>
         <div className="grid grid-cols-2 gap-2">
           <ActionButton onClick={() => onPalette(palette.colors)}>
-            {t("Terapkan ke pena")}
+            {t("Apply to pens")}
           </ActionButton>
-          <ActionButton onClick={onDistribute}>{t("Bagi rata objek")}</ActionButton>
+          <ActionButton onClick={onDistribute}>{t("Spread objects")}</ActionButton>
         </div>
         <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
-          {t("Bagi rata menetapkan pena secara bergiliran ke objek terpilih (atau semua objek).")}
+          {t("Spreading assigns pens in turn to the selected objects (or all objects).")}
         </p>
       </Section>
 
-      <Section title={t("Elemen tersimpan")}>
+      <Section title={t("Saved elements")}>
         <TextField
           id="el-name"
-          label={t("Nama elemen")}
+          label={t("Element name")}
           value={name}
           onChange={setName}
         />
@@ -167,11 +167,11 @@ export function AdvancedPanel({
             setName("");
           }}
         >
-          {t("Simpan seleksi")}
+          {t("Save selection")}
         </ActionButton>
         {elements.length === 0 ? (
           <p className="text-[11px] text-[var(--editor-muted)]">
-            {t("Belum ada elemen tersimpan.")}
+            {t("No saved elements yet.")}
           </p>
         ) : (
           <ul className="space-y-1">
@@ -183,15 +183,15 @@ export function AdvancedPanel({
                 <button
                   type="button"
                   className="min-w-0 flex-1 truncate text-left text-xs text-[var(--editor-text)] hover:underline"
-                  title={t("Tambahkan ke bed")}
+                  title={t("Add to bed")}
                   onClick={() => onInsertElement(el)}
                 >
                   {el.name}
                 </button>
                 <button
                   type="button"
-                  aria-label={t("Hapus")}
-                  title={t("Hapus")}
+                  aria-label={t("Delete")}
+                  title={t("Delete")}
                   className="text-[var(--editor-muted)] hover:text-[var(--editor-text)]"
                   onClick={() => void deleteElement(el.id).then(reload)}
                 >

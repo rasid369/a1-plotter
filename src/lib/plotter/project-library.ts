@@ -25,7 +25,7 @@ function openDb(): Promise<IDBDatabase> {
   if (!dbPromise) {
     dbPromise = new Promise((resolve, reject) => {
       if (typeof indexedDB === "undefined") {
-        reject(new Error(tr("IndexedDB tidak tersedia.")));
+        reject(new Error(tr("IndexedDB is not available.")));
         return;
       }
       const req = indexedDB.open(DB_NAME, 1);
@@ -38,7 +38,7 @@ function openDb(): Promise<IDBDatabase> {
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () =>
-        reject(req.error ?? new Error(tr("Gagal membuka pustaka proyek.")));
+        reject(req.error ?? new Error(tr("Failed to open the project library.")));
     });
     dbPromise.catch(() => {
       dbPromise = null;
@@ -51,9 +51,9 @@ function done(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () =>
-      reject(tx.error ?? new Error(tr("Transaksi pustaka gagal.")));
+      reject(tx.error ?? new Error(tr("Library transaction failed.")));
     tx.onabort = () =>
-      reject(tx.error ?? new Error(tr("Transaksi pustaka dibatalkan.")));
+      reject(tx.error ?? new Error(tr("Library transaction was aborted.")));
   });
 }
 
@@ -185,7 +185,7 @@ export async function duplicateProjectRecord(
   const copyId = newProjectId();
   await saveProjectRecord(
     copyId,
-    { ...rec.doc, name: tr("{name} (salinan)", { name: rec.doc.name }) },
+    { ...rec.doc, name: tr("{name} (copy)", { name: rec.doc.name }) },
     rec.machine,
   );
   return copyId;

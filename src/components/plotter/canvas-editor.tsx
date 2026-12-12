@@ -2,14 +2,12 @@
 
 import { Maximize, Minus, Plus } from "lucide-react";
 import {
-  memo,
   type CSSProperties,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { simplifyPath } from "@/lib/plotter/geometry";
@@ -17,22 +15,8 @@ import { textObjectPaths } from "@/lib/plotter/document";
 import { hitTest } from "@/lib/plotter/hit";
 import { isLineText, resizeTextObject } from "@/lib/plotter/text-box";
 import type { Rect } from "@/lib/plotter/paper";
-import {
-  TRACE_BASE_MM,
-  getImagesVersion,
-  getStoredImage,
-  grayImageUrl,
-  subscribeImages,
-} from "@/lib/plotter/trace";
 import type { Simulation } from "@/lib/plotter/simulate";
-import {
-  boxBounds,
-  boxCorners,
-  orientedBox,
-  rawCenter,
-  rawSize,
-  rotatePoint,
-} from "@/lib/plotter/transform";
+import { boxCorners, orientedBox, rawSize, rotatePoint } from "@/lib/plotter/transform";
 import type {
   Bounds,
   ObjectTransform,
@@ -44,21 +28,22 @@ import type {
 } from "@/lib/plotter/types";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { MeasureOverlay, ObjectsLayer } from "./canvas/canvas-layers";
+import {
+  HANDLE_DIR,
+  type HandleId,
+  type ResizeHandle,
+  findOutOfBounds,
+  gizmoGeometry,
+  marqueeHits,
+  normalizeDeg,
+  resizeFromHandle,
+  selectionBounds,
+  shapeFromDrag,
+  snapMove,
+} from "./canvas/canvas-math";
 import type { Tool } from "./editor-types";
 import { SimLayer, type ViewState } from "./sim-layer";
-
-type HandleId = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "rot";
-
-const HANDLE_DIR: Record<Exclude<HandleId, "rot">, [number, number]> = {
-  nw: [-1, 1],
-  n: [0, 1],
-  ne: [1, 1],
-  e: [1, 0],
-  se: [1, -1],
-  s: [0, -1],
-  sw: [-1, -1],
-  w: [-1, 0],
-};
 
 type Drag =
   | { type: "pan"; sx: number; sy: number; tx0: number; ty0: number }
@@ -75,7 +60,7 @@ type Drag =
   | {
       type: "scale";
       id: string;
-      handle: Exclude<HandleId, "rot">;
+      handle: ResizeHandle;
       t0: ObjectTransform;
       anchor: Point;
       w0: number;
@@ -100,123 +85,6 @@ type Preview = {
   textBox?: { a: Point; b: Point };
   guides?: { x?: number; y?: number };
 };
-
-const MIN_SIZE_MM = 0.5;
-
-function pathD(paths: Polyline[]): string {
-  const cached = D_CACHE.get(paths);
-  if (cached) return cached;
-  const parts: string[] = [];
-  for (const path of paths) {
-    if (path.length < 2) continue;
-    let s = `M${path[0].x.toFixed(3)} ${path[0].y.toFixed(3)}`;
-    for (let i = 1; i < path.length; i++) {
-      s += `L${path[i].x.toFixed(3)} ${path[i].y.toFixed(3)}`;
-    }
-    parts.push(s);
-  }
-  const d = parts.join("");
-  D_CACHE.set(paths, d);
-  return d;
-}
-const D_CACHE = new WeakMap<Polyline[], string>();
-
-function MeasureOverlay({ a, b, mmA, mmB }: { a: Point; b: Point; mmA: Point; mmB: Point }) {
-  const dx = mmB.x - mmA.x;
-  const dy = mmB.y - mmA.y;
-  const len = Math.hypot(dx, dy);
-  const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-  const label = `${len.toFixed(2)} mm  (dX ${dx.toFixed(2)}, dY ${dy.toFixed(2)})  ${angle.toFixed(1)}°`;
-  const mx = (a.x + b.x) / 2;
-  const my = (a.y + b.y) / 2;
-  const w = label.length * 6.4 + 12;
-  return (
-    <g pointerEvents="none">
-      <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#fbbf24" strokeWidth={1.5} />
-      <circle cx={a.x} cy={a.y} r={3.5} fill="#fbbf24" />
-      <circle cx={b.x} cy={b.y} r={3.5} fill="#fbbf24" />
-      {len > 0 && (
-        <>
-          <rect x={mx - w / 2} y={my - 26} width={w} height={20} rx={5} fill="rgba(10,16,18,0.88)" stroke="#fbbf24" />
-          <text x={mx} y={my - 12} textAnchor="middle" fontSize={11} fill="#fde68a" fontFamily="ui-monospace, monospace">
-            {label}
-          </text>
-        </>
-      )}
-    </g>
-  );
-}
-
-function objectMatrix(o: PlotObject): string {
-  const c = rawCenter(o.rawPaths);
-  const t = o.transform;
-  const sx = (t.scaleX / 100) * (t.flipX ? -1 : 1);
-  const sy = (t.scaleY / 100) * (t.flipY ? -1 : 1);
-  return `translate(${t.x} ${t.y}) rotate(${t.rotationDeg}) scale(${sx} ${sy}) translate(${-c.x} ${-c.y})`;
-}
-
-function TraceBackdrop({ imageId }: { imageId: string }) {
-  useSyncExternalStore(subscribeImages, getImagesVersion, () => 0);
-  const img = getStoredImage(imageId);
-  const url = img ? grayImageUrl(imageId) : null;
-  if (!img || !url) return null;
-  const k = TRACE_BASE_MM / Math.max(img.width, img.height);
-  return (
-    <image
-      href={url}
-      x={0}
-      y={0}
-      width={img.width * k}
-      height={img.height * k}
-      opacity={0.3}
-      preserveAspectRatio="none"
-      style={{ pointerEvents: "none" }}
-    />
-  );
-}
-
-const ObjectsLayer = memo(function ObjectsLayer({
-  objects,
-  dim,
-  penColors,
-  penTips,
-}: {
-  objects: PlotObject[];
-  dim: boolean;
-  penColors: Record<string, string>;
-  penTips: Record<string, number>;
-}) {
-  return (
-    <g opacity={dim ? 0.22 : 1}>
-      {objects.map((o) =>
-        o.visible && o.rawPaths.length ? (
-          <g key={o.id} transform={objectMatrix(o)}>
-            {o.source.type === "trace" && o.source.showImage !== false && (
-              <TraceBackdrop imageId={o.source.imageId} />
-            )}
-            <path
-              d={pathD(o.rawPaths)}
-              fill="none"
-              stroke={penColors?.[o.penId ?? ""] ?? penColors?.[""] ?? "#d6e0e5"}
-              style={{
-                strokeWidth: `max(1.4px, calc(var(--view-k) * ${penTips?.[o.penId ?? ""] ?? penTips?.[""] ?? 0.4}px))`,
-              }}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          </g>
-        ) : null,
-      )}
-    </g>
-  );
-});
-
-function normalizeDeg(d: number): number {
-  let r = ((d + 180) % 360) - 180;
-  if (r <= -180) r += 360;
-  return r;
-}
 
 type Props = {
   objects: PlotObject[];
@@ -398,43 +266,10 @@ export function CanvasEditor({
     [view],
   );
 
-  const outOfBounds = useMemo(() => {
-    const warn = new Map<string, "bed" | "margin">();
-    const m = machine.margin;
-    for (const o of objects) {
-      if (!o.visible || !o.rawPaths.length) continue;
-      const b = boxBounds(orientedBox(o));
-      const eps = 0.01;
-      if (
-        b.minX < -eps ||
-        b.minY < -eps ||
-        b.maxX > machine.bedWidth + eps ||
-        b.maxY > machine.bedHeight - unreachableMm + eps
-      ) {
-        warn.set(o.id, "bed");
-      } else if (
-        b.minX < m - eps ||
-        b.minY < m - eps ||
-        b.maxX > machine.bedWidth - m + eps ||
-        b.maxY > machine.bedHeight - m + eps
-      ) {
-        warn.set(o.id, "margin");
-      }
-    }
-    return warn;
-  }, [objects, machine.bedWidth, machine.bedHeight, machine.margin, unreachableMm]);
-
-  function selectionBounds(objs: PlotObject[]): Bounds {
-    const b: Bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
-    for (const o of objs) {
-      const ob = boxBounds(orientedBox(o));
-      b.minX = Math.min(b.minX, ob.minX);
-      b.minY = Math.min(b.minY, ob.minY);
-      b.maxX = Math.max(b.maxX, ob.maxX);
-      b.maxY = Math.max(b.maxY, ob.maxY);
-    }
-    return b;
-  }
+  const outOfBounds = useMemo(
+    () => findOutOfBounds(objects, machine, unreachableMm),
+    [objects, machine, unreachableMm],
+  );
 
   function startPinch() {
     const pts = [...pointers.current.values()];
@@ -636,35 +471,15 @@ export function CanvasEditor({
           if (Math.abs(dx) > Math.abs(dy)) dy = 0;
           else dx = 0;
         }
-        const guides: { x?: number; y?: number } = {};
-        if (!e.altKey) {
-          const tol = 6 / view.k;
-          const b = d.bounds;
-          const xs = [0, machine.margin, machine.bedWidth / 2, machine.bedWidth - machine.margin, machine.bedWidth];
-          const ys = [0, machine.margin, machine.bedHeight / 2, machine.bedHeight - machine.margin, machine.bedHeight];
-          const snap = (cands: number[], targets: number[]) => {
-            let best: { diff: number; target: number } | null = null;
-            for (const c of cands) {
-              for (const tg of targets) {
-                const diff = tg - c;
-                if (Math.abs(diff) <= tol && (!best || Math.abs(diff) < Math.abs(best.diff))) {
-                  best = { diff, target: tg };
-                }
-              }
-            }
-            return best;
-          };
-          const sx = e.shiftKey && dx === 0 ? null : snap([b.minX + dx, b.maxX + dx, (b.minX + b.maxX) / 2 + dx], xs);
-          const sy = e.shiftKey && dy === 0 ? null : snap([b.minY + dy, b.maxY + dy, (b.minY + b.maxY) / 2 + dy], ys);
-          if (sx) {
-            dx += sx.diff;
-            guides.x = sx.target;
-          }
-          if (sy) {
-            dy += sy.diff;
-            guides.y = sy.target;
-          }
-        }
+        const snapped = snapMove(d.bounds, dx, dy, {
+          machine,
+          tol: 6 / view.k,
+          shift: e.shiftKey,
+          alt: e.altKey,
+        });
+        dx = snapped.dx;
+        dy = snapped.dy;
+        const guides = snapped.guides;
         if (!d.checkpointed) {
           onCheckpoint();
           d.checkpointed = true;
@@ -684,16 +499,15 @@ export function CanvasEditor({
 
       case "scale": {
         const rot = d.t0.rotationDeg;
-        const v = rotatePoint({ x: mm.x - d.anchor.x, y: mm.y - d.anchor.y }, -rot);
-        const [dx, dy] = HANDLE_DIR[d.handle];
-        let newW = dx !== 0 ? Math.max(MIN_SIZE_MM, v.x * dx) : d.w0;
-        let newH = dy !== 0 ? Math.max(MIN_SIZE_MM, v.y * dy) : d.h0;
-        const corner = dx !== 0 && dy !== 0;
-        if (corner && e.shiftKey && d.w0 > 0 && d.h0 > 0) {
-          const f = Math.max(newW / d.w0, newH / d.h0);
-          newW = d.w0 * f;
-          newH = d.h0 * f;
-        }
+        const { newW, newH, dx, dy } = resizeFromHandle({
+          mm,
+          anchor: d.anchor,
+          rotationDeg: rot,
+          handle: d.handle,
+          w0: d.w0,
+          h0: d.h0,
+          shift: e.shiftKey,
+        });
         if (!d.checkpointed) {
           onCheckpoint();
           d.checkpointed = true;
@@ -767,30 +581,6 @@ export function CanvasEditor({
     }
   }
 
-  function shapeFromDrag(a: Point, b: Point, shift: boolean) {
-    if (shapeKind === "line") {
-      const len = Math.hypot(b.x - a.x, b.y - a.y);
-      return {
-        center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-        width: len,
-        height: 1,
-        rotation: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI,
-      };
-    }
-    let w = Math.abs(b.x - a.x);
-    let h = Math.abs(b.y - a.y);
-    let cx = (a.x + b.x) / 2;
-    let cy = (a.y + b.y) / 2;
-    if (shift) {
-      const s = Math.max(w, h);
-      cx = a.x + (b.x >= a.x ? s / 2 : -s / 2);
-      cy = a.y + (b.y >= a.y ? s / 2 : -s / 2);
-      w = s;
-      h = s;
-    }
-    return { center: { x: cx, y: cy }, width: w, height: h, rotation: 0 };
-  }
-
   function onPointerUp(e: ReactPointerEvent<SVGSVGElement>) {
     pointers.current.delete(e.pointerId);
     if (pinch.current && pointers.current.size < 2) pinch.current = null;
@@ -812,17 +602,7 @@ export function CanvasEditor({
         if (!dragged) {
           if (!d.additive) onSelect([]);
         } else {
-          const minX = Math.min(a.x, mm.x);
-          const maxX = Math.max(a.x, mm.x);
-          const minY = Math.min(a.y, mm.y);
-          const maxY = Math.max(a.y, mm.y);
-          const hit = objects
-            .filter((o) => o.visible && !o.locked && o.rawPaths.length)
-            .filter((o) => {
-              const b = boxBounds(orientedBox(o));
-              return b.maxX >= minX && b.minX <= maxX && b.maxY >= minY && b.minY <= maxY;
-            })
-            .map((o) => o.id);
+          const hit = marqueeHits(objects, a, mm);
           onSelect(d.additive ? [...new Set([...selectedIds, ...hit])] : hit);
         }
         break;
@@ -840,7 +620,7 @@ export function CanvasEditor({
           const size = 30;
           onCreateShape(shapeKind, d.start, size, shapeKind === "line" ? 1 : size, 0);
         } else {
-          const s = shapeFromDrag(d.start, mm, e.shiftKey);
+          const s = shapeFromDrag(shapeKind, d.start, mm, e.shiftKey);
           onCreateShape(shapeKind, s.center, s.width, s.height, s.rotation);
         }
         onToolChange("select");
@@ -869,22 +649,7 @@ export function CanvasEditor({
   const sel = selectedObjects.length === 1 && !selectedObjects[0].locked ? selectedObjects[0] : null;
   const gizmo = useMemo(() => {
     if (!sel || !sel.rawPaths.length) return null;
-    const box = orientedBox(sel);
-    const hw = Math.max(box.hw, 0.25);
-    const hh = Math.max(box.hh, 0.25);
-    const flat = box.hh < 1e-6;
-    const local = (x: number, y: number): Point => {
-      const r = rotatePoint({ x, y }, box.rotationDeg);
-      return toScreen({ x: box.center.x + r.x, y: box.center.y + r.y });
-    };
-    const corners = [local(-hw, -hh), local(hw, -hh), local(hw, hh), local(-hw, hh)];
-    const handles = (Object.keys(HANDLE_DIR) as Array<Exclude<HandleId, "rot">>)
-      .filter((h) => !(flat && HANDLE_DIR[h][1] !== 0))
-      .map((h) => ({ id: h, p: local(HANDLE_DIR[h][0] * hw, HANDLE_DIR[h][1] * hh) }));
-    const top = local(0, hh);
-    const rotOffsetMm = 26 / view.k;
-    const rot = local(0, hh + rotOffsetMm);
-    return { corners, handles, top, rot };
+    return gizmoGeometry(sel, toScreen, view.k);
   }, [sel, toScreen, view.k]);
 
   const cursorStyle = spaceDown || tool === "pan"
@@ -903,7 +668,7 @@ export function CanvasEditor({
   for (let y = 0; y <= bh; y += 50) gridMajorY.push(y);
 
   const shapePrev = preview.shape
-    ? shapeFromDrag(preview.shape.a, preview.shape.b, preview.shape.shift)
+    ? shapeFromDrag(shapeKind, preview.shape.a, preview.shape.b, preview.shape.shift)
     : null;
 
   return (
@@ -918,7 +683,7 @@ export function CanvasEditor({
         onPointerCancel={onPointerUp}
         onPointerLeave={() => setCursor(null)}
         role="application"
-        aria-label={t("Kanvas bed A1 256 x 256 mm")}
+        aria-label={t("A1 bed canvas 256 x 256 mm")}
       >
         <defs>
           <pattern id="grid10" width={10} height={10} patternUnits="userSpaceOnUse">
@@ -1186,8 +951,8 @@ export function CanvasEditor({
 
       <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-md border border-[var(--editor-line)] bg-[var(--editor-panel)]/90 p-1">
         {[
-          { label: "Perkecil", icon: Minus, f: 1 / 1.3 },
-          { label: "Perbesar", icon: Plus, f: 1.3 },
+          { label: "Zoom out", icon: Minus, f: 1 / 1.3 },
+          { label: "Zoom in", icon: Plus, f: 1.3 },
         ].map(({ label, icon: Icon, f }) => (
           <button
             key={label}
@@ -1210,8 +975,8 @@ export function CanvasEditor({
         ))}
         <button
           type="button"
-          aria-label={t("Muat bed ke layar")}
-          title={t("Muat bed ke layar (0)")}
+          aria-label={t("Fit bed to screen")}
+          title={t("Fit bed to screen (0)")}
           className={cn(
             "flex size-7 items-center justify-center rounded text-[var(--editor-muted)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--editor-text)]",
           )}

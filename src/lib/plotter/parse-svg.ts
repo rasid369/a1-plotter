@@ -243,33 +243,51 @@ function parsePointsAttr(value: string): Point[] {
   return pts;
 }
 
-function getTransformScale(el: Element): { sx: number; sy: number; tx: number; ty: number } {
-  // Best-effort: only handle translate() and scale() in transform attribute / nested.
-  let sx = 1;
-  let sy = 1;
-  let tx = 0;
-  let ty = 0;
+type Affine = { sx: number; sy: number; tx: number; ty: number };
+
+const IDENTITY: Affine = { sx: 1, sy: 1, tx: 0, ty: 0 };
+
+/** Returns the transform "outer after inner": a point goes through `inner` first, then `outer`. */
+function compose(outer: Affine, inner: Affine): Affine {
+  return {
+    sx: outer.sx * inner.sx,
+    sy: outer.sy * inner.sy,
+    tx: outer.sx * inner.tx + outer.tx,
+    ty: outer.sy * inner.ty + outer.ty,
+  };
+}
+
+/** Parses a transform attribute. Only translate() and scale() are supported; others are ignored. */
+function parseTransformList(value: string): Affine {
+  let total = IDENTITY;
+  const re = /(translate|scale)\(([^)]*)\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(value))) {
+    const args = m[2]
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number);
+    if (!args.length || args.some((n) => !Number.isFinite(n))) continue;
+    const step: Affine =
+      m[1] === "translate"
+        ? { sx: 1, sy: 1, tx: args[0], ty: args[1] ?? 0 }
+        : { sx: args[0], sy: args[1] ?? args[0], tx: 0, ty: 0 };
+    // In "a b c" the rightmost transform is applied to the point first.
+    total = compose(total, step);
+  }
+  return total;
+}
+
+/** Combined translate/scale transform of an element and all of its ancestors. */
+function getTransformScale(el: Element): Affine {
+  let total = IDENTITY;
   let node: Element | null = el;
   while (node) {
     const t = node.getAttribute?.("transform");
-    if (t) {
-      const translate = /translate\(\s*([-\d.]+)[ ,]+([-\d.]+)\s*\)/g;
-      const scale = /scale\(\s*([-\d.]+)(?:[ ,]+([-\d.]+))?\s*\)/g;
-      let m: RegExpExecArray | null;
-      while ((m = translate.exec(t))) {
-        tx += Number(m[1]) * sx;
-        ty += Number(m[2]) * sy;
-      }
-      while ((m = scale.exec(t))) {
-        const a = Number(m[1]);
-        const b = m[2] != null ? Number(m[2]) : a;
-        sx *= a;
-        sy *= b;
-      }
-    }
+    if (t) total = compose(parseTransformList(t), total);
     node = node.parentElement;
   }
-  return { sx, sy, tx, ty };
+  return total;
 }
 
 function applyLocal(p: Point, xform: { sx: number; sy: number; tx: number; ty: number }): Point {
@@ -279,7 +297,7 @@ function applyLocal(p: Point, xform: { sx: number; sy: number; tx: number; ty: n
 export function parseSvgText(svgText: string): Polyline[] {
   const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");
   if (doc.querySelector("parsererror")) {
-    throw new Error(tr("SVG tidak valid / gagal di-parse."));
+    throw new Error(tr("Invalid SVG or it could not be parsed."));
   }
 
   const paths: Polyline[] = [];
@@ -368,7 +386,7 @@ export function parseSvgText(svgText: string): Polyline[] {
   });
 
   if (!paths.length) {
-    throw new Error(tr("Tidak menemukan path/garis di SVG."));
+    throw new Error(tr("No paths or lines found in the SVG."));
   }
 
   return paths.map((p) => simplifyPath(p));

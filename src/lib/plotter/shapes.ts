@@ -3,11 +3,11 @@ import type { Polyline, ShapeKind } from "./types";
 export const SHAPE_BASE = 50;
 
 export const SHAPE_LABELS: Record<ShapeKind, string> = {
-  rect: "Persegi",
-  ellipse: "Elips",
-  line: "Garis",
-  polygon: "Poligon",
-  star: "Bintang",
+  rect: "Rectangle",
+  ellipse: "Ellipse",
+  line: "Line",
+  polygon: "Polygon",
+  star: "Star",
   spiral: "Spiral",
 };
 

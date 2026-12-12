@@ -1,5 +1,6 @@
 # A1 Plotter
 
+[![CI](https://github.com/rasid369/a1-plotter/actions/workflows/ci.yml/badge.svg)](https://github.com/rasid369/a1-plotter/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/Web_App-a1--plotter.r45id.net-2ea44f)](https://a1-plotter.r45id.net/)
 [![Release](https://img.shields.io/github/v/release/rasid369/a1-plotter?label=Windows_.exe)](https://github.com/rasid369/a1-plotter/releases/latest)
@@ -8,14 +9,15 @@ A browser-based generative pen plotter studio built specifically for the **Bambu
 
 * 🌐 **Web App (No Install):** [https://a1-plotter.r45id.net/](https://a1-plotter.r45id.net/)
 * 💻 **Windows Desktop App (Direct LAN Print):** [Download the latest installer (`.exe`) from Releases](https://github.com/rasid369/a1-plotter/releases/latest)
-* 🖨️ **Compatible 3D-Printable Pen Holder:** [A1 Plotter Module on MakerWorld](https://makerworld.com/en/models/2433877-a1-plotter-module) *(community model by `@TeQiller`)*
+* 🖨️ **3D-Printable Pen Holder:** [A1 Plotter Module on MakerWorld](https://makerworld.com/en/models/2433877-a1-plotter-module) *(community model by `@TeQiller`, the one used with this app; other A1 pen holders work too, just set your pen offsets in Machine settings)*
 
-Your machine profile follows your own Bambu Studio plotter settings (start/end G-code, pen Z up/down, draw/travel speeds).
+![A1 Plotter editor with the twisting squares template open](docs/images/editor.png)
 
 ---
 
 ## Key Features
 
+* **Start fast:** an empty bed offers **Try an example**, **Write text**, **Import file** and **Browse templates**. The project library includes seven ready-made starter projects (greeting, name badge, card, stamp, spiral, and more).
 * **Vector, 3D and generative studio:** import SVG, STL, and PNG/JPG; 20 pattern tools and 13 seeded generative tools; arrays, boolean operations, path offsets, and advanced line modifiers.
 * **Two font families:** 22 single-stroke Hershey fonts, plus **normal outline fonts** (13 bundled OFL fonts and your own `.ttf` / `.otf` / `.woff` uploads, stored in your browser's IndexedDB and embedded in project files). Draw outlines or hatch fills, compensated for the pen tip size.
 * **Per-pen settings:** up to 8 pens with color, Z pressure, and **tip size**; every object can use a different pen in a single job.
@@ -24,7 +26,7 @@ Your machine profile follows your own Bambu Studio plotter settings (start/end G
 * **Direct LAN printing (FTPS + MQTT):** send jobs straight to your A1 over local Wi-Fi without opening Bambu Studio (desktop app and local dev only).
 * **Export workflow dialogs:** after exporting, a short checklist tells you what to do next in Bambu Studio or on the printer.
 * **Reset and project library:** one-click reset to defaults (with confirmation), clear project (undoable), multi-project library in IndexedDB, undo/redo, autosave, and `.a1plot.json` project files.
-* **Two languages:** Indonesian and English interface (English by default).
+* **Multiple languages:** English (default) and Indonesian, chosen from a dropdown. Adding a language is one file, see [CONTRIBUTING.md](CONTRIBUTING.md#translations).
 
 <details>
 <summary>Full feature list</summary>
@@ -84,7 +86,30 @@ npm run dev
 
 Open the URL shown in the terminal (default port **3467**). Direct LAN Print is available in `npm run dev`.
 
-> LAN sending to a real printer and loading `.gcode.3mf` files in Bambu Studio have **not been verified on physical hardware or the real application**; only the file format and app-side logic were tested. Try a dry run with the pen lifted first.
+See [Verification status](#verification-status) for what has been tested on real hardware. Try a dry run with the pen lifted first.
+
+To run the checks that CI runs, use `npm run lint`, `npx tsc --noEmit` and `npm test`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development guide.
+
+## Verification status
+
+This project is built and tested by one maintainer with one printer, so here is exactly what has been checked on real hardware and what has not.
+
+| Area | Status |
+| --- | --- |
+| Direct LAN print (FTPS upload + MQTT start) to a real Bambu Lab A1 | **Verified** on a real printer |
+| G-code generation, `.gcode.3mf` packaging, geometry, optimizer, parsers | Covered by the automated test suite (`npm test`) |
+| Opening an exported `.gcode.3mf` in Bambu Studio | **Verified** |
+| Printing an exported file from the microSD card | **Verified** |
+
+Tested with:
+
+| Component | Version |
+| --- | --- |
+| Bambu Lab A1 firmware | 01.09.00.00 |
+| Bambu Studio | v2.9.2.62 |
+| Windows | Windows 11 26H2 |
+
+If you try one of the unverified paths, please [open an issue](https://github.com/rasid369/a1-plotter/issues) and tell us your firmware and Bambu Studio versions and whether it worked.
 
 ## Printer Setup: Nozzle Setting
 
@@ -136,3 +161,8 @@ Tips:
 
 * **3D-Printable Pen Holder:** [A1 Plotter Module](https://makerworld.com/en/models/2433877-a1-plotter-module) by `@TeQiller` on MakerWorld (external community design; subject to its original MakerWorld license).
 * **Fonts:** Single-stroke Hershey vector fonts and bundled Open Font License (OFL) typefaces.
+* **Trademarks:** A1 Plotter is an independent project, not affiliated with or endorsed by Bambu Lab. Bambu Lab, Bambu Studio and A1 are trademarks of their respective owners.
+
+## License
+
+[MIT](LICENSE). Third-party fonts and the pen holder model keep their own licenses.

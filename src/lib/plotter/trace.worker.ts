@@ -21,7 +21,7 @@ scope.onmessage = (e) => {
   }
   try {
     const image = images.get(msg.imageId);
-    if (!image) throw new Error("Gambar tidak ada di worker.");
+    if (!image) throw new Error("The image is missing in the worker.");
     scope.postMessage({ id: msg.id, paths: tracePathsCore(image, msg.settings) });
   } catch (err) {
     scope.postMessage({ id: msg.id, error: err instanceof Error ? err.message : String(err) });

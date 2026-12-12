@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Source_Sans_3 } from "next/font/google";
-import { DESCRIPTION, LanguageProvider } from "@/lib/i18n";
-import { EN } from "@/lib/i18n/en";
+import { LanguageProvider } from "@/lib/i18n";
+import { DESCRIPTION } from "@/lib/i18n/meta";
 import { BASE_PATH } from "@/lib/app-mode";
 import "./globals.css";
 
@@ -18,8 +18,7 @@ const mono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: "A1 Plotter",
-  description:
-    EN[DESCRIPTION],
+  description: DESCRIPTION,
   // Prefixed with BASE_PATH so assets resolve on GitHub Pages sub-path deploys.
   icons: {
     icon: [

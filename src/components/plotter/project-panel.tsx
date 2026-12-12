@@ -41,7 +41,7 @@ const presetOptions: Array<{ value: string; label: string }> = [
     value,
     label: p.label,
   })),
-  { value: "custom", label: "Ukuran sendiri" },
+  { value: "custom", label: "Custom size" },
 ];
 
 export function PaperSection({
@@ -59,11 +59,11 @@ export function PaperSection({
   const size = paperSize(p);
   return (
     <Section
-      title={t("Kertas")}
+      title={t("Paper")}
       action={
         <div className="flex items-center gap-2">
           <span className="text-[11px] text-[var(--editor-muted)]">
-            {paper ? t("Tampil") : t("Mati")}
+            {paper ? t("Shown") : t("Off")}
           </span>
           <ToggleRow
             id="paper-on"
@@ -77,14 +77,14 @@ export function PaperSection({
       {!paper ? (
         <p className="text-xs leading-relaxed text-[var(--editor-muted)]">
           {t(
-            "Aktifkan untuk menampilkan area kertas di bed dan memakai tombol Pas ke kertas atau Isi halaman pada objek.",
+            "Turn on to show the paper area on the bed and use the Fit to paper or Fill page buttons on objects.",
           )}
         </p>
       ) : (
         <>
           <SelectField
             id="paper-preset"
-            label={t("Ukuran")}
+            label={t("Size")}
             value={p.preset}
             options={presetOptions.map((o) => ({ ...o, label: t(o.label) }))}
             onChange={(v) => patch({ preset: v as PaperPreset })}
@@ -93,7 +93,7 @@ export function PaperSection({
             <div className="grid grid-cols-2 gap-2">
               <NumberField
                 id="paper-w"
-                label={t("Lebar")}
+                label={t("Width")}
                 value={p.width}
                 min={10}
                 max={600}
@@ -102,7 +102,7 @@ export function PaperSection({
               />
               <NumberField
                 id="paper-h"
-                label={t("Tinggi")}
+                label={t("Height")}
                 value={p.height}
                 min={10}
                 max={600}
@@ -112,11 +112,11 @@ export function PaperSection({
             </div>
           )}
           <SegButtons
-            label={t("Orientasi")}
+            label={t("Orientation")}
             value={p.landscape ? "l" : "p"}
             options={[
-              { value: "p", label: t("Potret") },
-              { value: "l", label: t("Lanskap") },
+              { value: "p", label: t("Portrait") },
+              { value: "l", label: t("Landscape") },
             ]}
             onChange={(v) => patch({ landscape: v === "l" })}
           />
@@ -133,7 +133,7 @@ export function PaperSection({
             />
             <NumberField
               id="paper-ox"
-              label={t("Geser X")}
+              label={t("Offset X")}
               value={p.offsetX}
               step={1}
               suffix="mm"
@@ -141,7 +141,7 @@ export function PaperSection({
             />
             <NumberField
               id="paper-oy"
-              label={t("Geser Y")}
+              label={t("Offset Y")}
               value={p.offsetY}
               step={1}
               suffix="mm"
@@ -149,11 +149,11 @@ export function PaperSection({
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs text-[var(--editor-muted)]">{t("Warna kertas")}</span>
+            <span className="text-xs text-[var(--editor-muted)]">{t("Paper colour")}</span>
             <div className="flex items-center gap-2">
               <input
                 type="color"
-                aria-label={t("Warna kertas")}
+                aria-label={t("Paper colour")}
                 value={paperColor(p)}
                 onChange={(e) => patch({ color: e.target.value })}
                 className="size-7 shrink-0 cursor-pointer rounded border border-[var(--editor-line-strong)] bg-transparent p-0"
@@ -182,14 +182,14 @@ export function PaperSection({
           </div>
           <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
             {t(
-              "Kertas {w} x {h} mm, ditengahkan di bed. Garis kuning putus-putus menandai batas margin.",
+              "Paper {w} x {h} mm, centered on the bed. The dashed yellow line marks the margin boundary.",
               { w: size.w, h: size.h },
             )}
           </p>
           {paperExceedsBed(p, machine) && (
             <p className="text-[11px] leading-relaxed text-[var(--editor-danger)]">
               {t(
-                "Kertas lebih besar dari bed {w} x {h} mm. Area gambar dipotong mengikuti bed, jadi hanya bagian yang muat yang bisa diplot.",
+                "Paper is larger than the {w} x {h} mm bed. The drawing area is clipped to the bed, so only the part that fits can be plotted.",
                 { w: machine.bedWidth, h: machine.bedHeight },
               )}
             </p>
@@ -214,13 +214,13 @@ export function PensSection({
     onPens(pens.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   return (
     <Section
-      title={t("Pena")}
+      title={t("Pen")}
       action={
         <ActionButton
           onClick={() => onPens([...pens, newPen(pens)])}
           disabled={pens.length >= 8}
         >
-          <Plus className="size-3.5" /> {t("Tambah")}
+          <Plus className="size-3.5" /> {t("Add")}
         </ActionButton>
       }
     >
@@ -233,13 +233,13 @@ export function PensSection({
             <div className="flex items-center gap-2">
               <input
                 type="color"
-                aria-label={t("Warna {name}", { name: t(p.name) })}
+                aria-label={t("{name} color", { name: t(p.name) })}
                 value={p.color}
                 onChange={(e) => setPen(p.id, { color: e.target.value })}
                 className="size-7 shrink-0 cursor-pointer rounded border border-[var(--editor-line-strong)] bg-transparent p-0"
               />
               <input
-                aria-label={t("Nama pena {n}", { n: i + 1 })}
+                aria-label={t("Pen {n} name", { n: i + 1 })}
                 value={t(p.name)}
                 onChange={(e) => setPen(p.id, { name: e.target.value })}
                 className="h-8 min-w-0 flex-1 rounded-lg border border-[var(--editor-line-strong)] bg-[var(--editor-bg)] px-2 text-sm outline-none focus:border-[var(--editor-accent)]"
@@ -247,7 +247,7 @@ export function PensSection({
               {pens.length > 1 && (
                 <ActionButton
                   tone="danger"
-                  title={t("Hapus pena")}
+                  title={t("Delete pen")}
                   onClick={() => onPens(pens.filter((x) => x.id !== p.id))}
                 >
                   <Trash2 className="size-3.5" />
@@ -257,7 +257,7 @@ export function PensSection({
             <div className="grid grid-cols-[1fr_auto] items-end gap-2">
               <NumberField
                 id={`pen-nd-${p.id}`}
-                label={t("Jarak nozzle ke pena")}
+                label={t("Nozzle to pen distance")}
                 value={nozzleDistanceOf(p, machine)}
                 step={1}
                 digits={1}
@@ -275,13 +275,13 @@ export function PensSection({
                   })
                 }
               >
-                {p.nozzleDistance === undefined ? t("Atur sendiri") : t("Ikut mesin")}
+                {p.nozzleDistance === undefined ? t("Set manually") : t("Use machine")}
               </ActionButton>
             </div>
             <div className="grid grid-cols-[1fr_auto] items-end gap-2">
               <NumberField
                 id={`pen-ds-${p.id}`}
-                label={t("Kecepatan gambar")}
+                label={t("Draw speed")}
                 value={p.drawSpeed ?? machine.drawSpeed}
                 step={10}
                 min={10}
@@ -297,13 +297,13 @@ export function PensSection({
                   })
                 }
               >
-                {p.drawSpeed === undefined ? t("Atur sendiri") : t("Ikut mesin")}
+                {p.drawSpeed === undefined ? t("Set manually") : t("Use machine")}
               </ActionButton>
             </div>
             <div className="grid grid-cols-[1fr_auto] items-end gap-2">
               <NumberField
                 id={`pen-z-${p.id}`}
-                label={t("Z turun (tekanan)")}
+                label={t("Z down (pressure)")}
                 value={p.downZ ?? machine.penDownZ}
                 step={0.05}
                 digits={2}
@@ -320,13 +320,13 @@ export function PensSection({
                   })
                 }
               >
-                {p.downZ === undefined ? t("Atur sendiri") : t("Ikut mesin")}
+                {p.downZ === undefined ? t("Set manually") : t("Use machine")}
               </ActionButton>
             </div>
             <div className="grid grid-cols-[1fr_auto] items-end gap-2">
               <NumberField
                 id={`pen-tip-${p.id}`}
-                label={t("Ukuran ujung pena")}
+                label={t("Pen tip size")}
                 value={p.tipSize ?? DEFAULT_TIP}
                 step={0.05}
                 digits={2}
@@ -343,7 +343,7 @@ export function PensSection({
                   })
                 }
               >
-                {p.tipSize === undefined ? t("Atur sendiri") : t("Bawaan")}
+                {p.tipSize === undefined ? t("Set manually") : t("Default")}
               </ActionButton>
             </div>
           </li>
@@ -351,7 +351,7 @@ export function PensSection({
       </ul>
       <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
         {t(
-          "Atur pena tiap objek di tab Objek. Dengan lebih dari satu pena, G-code berhenti di tiap pergantian agar pena diganti dan tombol lanjut ditekan di printer. Z turun lebih kecil berarti tekanan lebih kuat.",
+          "Set the pen for each object in the Object tab. With more than one pen, the G-code stops at every change so you can swap the pen and press resume on the printer. A smaller Z down means more pressure.",
         )}
       </p>
     </Section>
@@ -381,10 +381,10 @@ export function HopSection({
   const farZ = h.farZ ?? machine.penUpZ;
   const tooLow = h.nearZ <= maxDownZ + 0.3;
   return (
-    <Section title={t("Z pena naik dinamis")}>
+    <Section title={t("Dynamic pen up Z")}>
       <ToggleRow
         id="hop-on"
-        label={t("Pakai Z berbeda untuk perpindahan dekat dan jauh")}
+        label={t("Use different Z for near and far travel")}
         checked={h.enabled}
         onChange={(v) => patch({ enabled: v })}
       />
@@ -393,7 +393,7 @@ export function HopSection({
           <div className="grid grid-cols-2 gap-2">
             <NumberField
               id="hop-threshold"
-              label={t("Dekat jika kurang dari")}
+              label={t("Near if shorter than")}
               value={h.threshold}
               suffix="mm"
               min={0.5}
@@ -403,7 +403,7 @@ export function HopSection({
             />
             <NumberField
               id="hop-near"
-              label={t("Z naik (dekat)")}
+              label={t("Z up (near)")}
               value={h.nearZ}
               suffix="mm"
               min={0.2}
@@ -414,7 +414,7 @@ export function HopSection({
           <div className="grid grid-cols-[1fr_auto] items-end gap-2">
             <NumberField
               id="hop-far"
-              label={t("Z naik (jauh)")}
+              label={t("Z up (far)")}
               value={farZ}
               suffix="mm"
               min={0.5}
@@ -426,29 +426,29 @@ export function HopSection({
               onClick={() =>
                 patch({ farZ: h.farZ === undefined ? machine.penUpZ : undefined })
               }
-              title={t("Ikuti Z pena naik di pengaturan mesin atau atur sendiri")}
+              title={t("Follow the pen up Z from machine settings, or set it manually")}
             >
-              {h.farZ === undefined ? t("Atur sendiri") : t("Ikut mesin")}
+              {h.farZ === undefined ? t("Set manually") : t("Use machine")}
             </ActionButton>
           </div>
           {tooLow && (
             <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
               {t(
-                "Z dekat terlalu rendah dibanding Z turun ({down} mm), jadi otomatis dinaikkan menjadi {up} mm.",
+                "Near Z is too low compared to Z down ({down} mm), so it is automatically raised to {up} mm.",
                 { down: maxDownZ, up: (maxDownZ + 0.3).toFixed(1) },
               )}
             </p>
           )}
           <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
             {t(
-              "Perpindahan antar path yang lebih pendek dari batas memakai Z dekat (cepat, getaran kecil). Yang lebih jauh memakai Z jauh. Pergantian pena dan dry run tetap memakai Z penuh.",
+              "Travel between paths shorter than the threshold uses near Z (fast, low vibration). Longer moves use far Z. Pen changes and dry run still use full Z.",
             )}
           </p>
         </>
       ) : (
         <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
           {t(
-            "Mati: semua perpindahan memakai Z pena naik dari pengaturan mesin ({z} mm).",
+            "Off: all travel moves use the pen up Z from machine settings ({z} mm).",
             { z: machine.penUpZ },
           )}
         </p>

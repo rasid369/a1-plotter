@@ -18,7 +18,7 @@ function gcodePreview(text: string): { text: string; truncated: boolean } {
   let rest = 0;
   for (let i = head.length; i < text.length; i++) if (text.charCodeAt(i) === 10) rest++;
   return {
-    text: `${head}\n; ... ${tr("{n} baris lagi tidak ditampilkan", { n: rest })}`,
+    text: `${head}\n; ... ${tr("{n} more lines not shown", { n: rest })}`,
     truncated: true,
   };
 }
@@ -78,14 +78,14 @@ export function OutputPanel({
   const preview = useMemo(() => gcodePreview(gcodeText), [gcodeText, lang]);
   return (
     <>
-      <Section title={t("Ringkasan job")}>
+      <Section title={t("Job summary")}>
         <div className="grid grid-cols-2 gap-2">
           <Stat label="Path" value={String(stats.pathCount)} />
-          <Stat label={t("Segmen")} value={String(stats.segmentCount)} />
-          <Stat label={t("Garis gambar")} value={`${stats.drawLengthMm.toFixed(0)} mm`} />
-          <Stat label={t("Perpindahan")} value={`${stats.travelLengthMm.toFixed(0)} mm`} />
-          <Stat label={t("Ukuran hasil")} value={empty ? "-" : `${w.toFixed(1)} x ${h.toFixed(1)}`} />
-          <Stat label={t("Estimasi waktu")} value={empty ? "-" : formatDuration(estimateSeconds)} />
+          <Stat label={t("Segments")} value={String(stats.segmentCount)} />
+          <Stat label={t("Draw length")} value={`${stats.drawLengthMm.toFixed(0)} mm`} />
+          <Stat label={t("Travel")} value={`${stats.travelLengthMm.toFixed(0)} mm`} />
+          <Stat label={t("Output size")} value={empty ? "-" : `${w.toFixed(1)} x ${h.toFixed(1)}`} />
+          <Stat label={t("Estimated time")} value={empty ? "-" : formatDuration(estimateSeconds)} />
         </div>
         {warning && !empty && (
           <p className="flex items-start gap-2 rounded-lg border border-[var(--editor-danger)]/40 bg-[var(--editor-danger)]/10 px-2.5 py-2 text-xs leading-relaxed text-[var(--editor-danger)]">
@@ -99,34 +99,34 @@ export function OutputPanel({
             {notice}
           </p>
         )}
-        <ToggleRow id="o-opt" label={t("Optimalkan urutan path")} checked={optimize} onChange={onOptimize} />
+        <ToggleRow id="o-opt" label={t("Optimize path order")} checked={optimize} onChange={onOptimize} />
         <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
           {optimize && optimizeBusy
-            ? t("Mengoptimalkan urutan path...")
+            ? t("Optimizing path order...")
             : optimize && travelSaving
-              ? t("Perpindahan pena {x} mm menjadi {y} mm.", {
+              ? t("Pen travel reduced from {x} mm to {y} mm.", {
                   x: travelSaving.before.toFixed(0),
                   y: travelSaving.after.toFixed(0),
                 })
               : t(
-                  "Mengurutkan ulang path (terdekat dulu, boleh dibalik) agar perpindahan pena lebih pendek.",
+                  "Reorders paths (nearest first, reversing allowed) to shorten pen travel.",
                 )}
         </p>
-        <ToggleRow id="o-dry" label={t("Uji gerak (dry run)")} checked={dryRun} onChange={onDryRun} />
+        <ToggleRow id="o-dry" label={t("Motion test (dry run)")} checked={dryRun} onChange={onDryRun} />
         <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
           {dryRun
             ? t(
-                "Aktif: pena tidak turun dan pergantian pena dilewati. Jalankan untuk memeriksa lintasan sebelum print asli, lalu matikan sebelum mengekspor.",
+                "On: the pen does not go down and pen changes are skipped. Run it to check the toolpath before the real print, then turn it off before exporting.",
               )
-            : t("Matikan pena (Z tetap terangkat) agar lintasan bisa diperiksa tanpa menggambar.")}
+            : t("Disables the pen (Z stays raised) so the toolpath can be checked without drawing.")}
         </p>
       </Section>
 
       {IS_WEB && (
-        <Section title={t("Print langsung (LAN)")}>
+        <Section title={t("Direct print (LAN)")}>
           <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
             {t(
-              "Browser tidak bisa terhubung langsung ke printer lewat FTPS dan MQTT. Print langsung tersedia di aplikasi Windows (.exe); versi web mengekspor .gcode.3mf untuk Bambu Studio.",
+              "Browsers cannot connect to the printer directly over FTPS and MQTT. Direct print is available in the Windows app (.exe); the web version exports .gcode.3mf for Bambu Studio.",
             )}
           </p>
           <a
@@ -136,7 +136,7 @@ export function OutputPanel({
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--editor-line-strong)] bg-[var(--editor-panel-2)] px-3 text-xs font-medium hover:border-[var(--editor-accent)]"
           >
             <ExternalLink className="size-3.5" />
-            {t("Unduh aplikasi Windows")}
+            {t("Download the Windows app")}
           </a>
         </Section>
       )}
@@ -162,12 +162,12 @@ export function OutputPanel({
         title="G-code"
         action={
           gcodeEdited ? (
-            <ActionButton onClick={onGcodeReset}>{t("Kembalikan")}</ActionButton>
+            <ActionButton onClick={onGcodeReset}>{t("Restore")}</ActionButton>
           ) : undefined
         }
       >
         <textarea
-          aria-label={t("G-code hasil")}
+          aria-label={t("Generated G-code")}
           rows={12}
           spellCheck={false}
           readOnly={preview.truncated}
@@ -178,12 +178,12 @@ export function OutputPanel({
         <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
           {preview.truncated
             ? t(
-                "G-code besar ({mb} MB): pratinjau dipotong dan tidak bisa diedit agar editor tetap responsif. Unduhan dan kirim ke printer tetap memakai G-code lengkap.",
+                "Large G-code ({mb} MB): the preview is truncated and read-only to keep the editor responsive. Downloads and sending to the printer still use the full G-code.",
                 { mb: (gcodeText.length / 1_000_000).toFixed(1) },
               )
             : gcodeEdited
-              ? t("G-code diedit manual. Perubahan pada objek atau mesin akan menimpanya kembali.")
-              : t("G-code dibuat otomatis dari semua objek yang terlihat. Boleh diedit sebelum diunduh.")}
+              ? t("G-code was edited manually. Changes to objects or the machine will overwrite it.")
+              : t("G-code is generated automatically from all visible objects. You can edit it before downloading.")}
         </p>
       </Section>
     </>

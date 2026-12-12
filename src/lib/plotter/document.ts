@@ -24,11 +24,11 @@ import type {
   TextSource,
 } from "./types";
 
-export const EMPTY_DOCUMENT: PlotDocument = { name: "Proyek tanpa judul", objects: [] };
+export const EMPTY_DOCUMENT: PlotDocument = { name: "Untitled project", objects: [] };
 
 export const DEFAULT_TEXT_SOURCE: TextSource = {
   type: "text",
-  text: "Halo A1",
+  text: "Hello A1",
   font: DEFAULT_HERSHEY_FONT,
   size: 12,
   letterSpacing: 0.5,
@@ -89,7 +89,7 @@ export function createTextObject(
       }
     : source;
   const paths = textObjectPaths(src);
-  return make(tr("Teks: {text}", { text: src.text.split("\n")[0].slice(0, 18) || tr("kosong") }), src, paths, {
+  return make(tr("Text: {text}", { text: src.text.split("\n")[0].slice(0, 18) || tr("empty") }), src, paths, {
     ...DEFAULT_OBJECT_TRANSFORM,
     x: at.x,
     y: at.y,
@@ -125,7 +125,7 @@ export function createDerivedObject(name: string, paths: Polyline[], penId?: str
 
 export function createFreehandObject(paths: Polyline[]): PlotObject {
   const { rawPaths, transform } = rebase(paths);
-  return make(tr("Coretan"), { type: "freehand" }, rawPaths, transform);
+  return make(tr("Doodle"), { type: "freehand" }, rawPaths, transform);
 }
 
 export function createTraceObject(
@@ -150,7 +150,7 @@ export function createCalibrationObject(
   const paths = calibrationPaths(pattern, machine);
   const { rawPaths, transform } = rebase(paths);
   return make(
-    tr("Kalibrasi: {name}", { name: tr(CALIBRATION_LABELS[pattern].name) }),
+    tr("Calibration: {name}", { name: tr(CALIBRATION_LABELS[pattern].name) }),
     { type: "calibration", pattern },
     rawPaths,
     transform,
@@ -161,7 +161,7 @@ export function duplicateObject(obj: PlotObject, offset = 5): PlotObject {
   return {
     ...obj,
     id: newId(),
-    name: tr("{name} salinan", { name: obj.name }),
+    name: tr("{name} copy", { name: obj.name }),
     rawPaths: obj.rawPaths,
     transform: { ...obj.transform, x: obj.transform.x + offset, y: obj.transform.y - offset },
     locked: false,

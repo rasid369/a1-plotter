@@ -28,13 +28,13 @@ export function validatePathsOnBed(
   paths: Polyline[],
   machine: PlotterMachineSettings,
 ): string | null {
-  if (!paths.length) return "Tidak ada path untuk digambar.";
+  if (!paths.length) return "There are no paths to draw.";
   const b = boundsOf(paths);
   if (b.minX < -0.01 || b.minY < -0.01) {
-    return `Path keluar bed (min ${fmt(b.minX)}, ${fmt(b.minY)}). Geser offset atau perkecil skala.`;
+    return `Paths extend outside the bed (min ${fmt(b.minX)}, ${fmt(b.minY)}). Move the offset or reduce the scale.`;
   }
   if (b.maxX > machine.bedWidth + 0.01 || b.maxY > machine.bedHeight + 0.01) {
-    return `Path keluar bed A1 ${machine.bedWidth}×${machine.bedHeight} (max ${fmt(b.maxX)}, ${fmt(b.maxY)}).`;
+    return `Paths extend outside the A1 bed ${machine.bedWidth}×${machine.bedHeight} (max ${fmt(b.maxX)}, ${fmt(b.maxY)}).`;
   }
   return null;
 }

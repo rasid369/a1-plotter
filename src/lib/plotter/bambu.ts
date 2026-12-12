@@ -13,31 +13,31 @@ export type BambuConnection = {
 
 export function assertSafeHost(host: string) {
   const h = host.trim().toLowerCase();
-  if (!h) throw new Error("IP printer wajib diisi.");
+  if (!h) throw new Error("Printer IP is required.");
   if (/[\\/\s@:]/.test(h)) {
-    throw new Error("Host printer tidak valid.");
+    throw new Error("Invalid printer host.");
   }
 
   // Printer lives on the user's LAN only, never loopback or link-local.
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
   if (!m) {
-    throw new Error("Gunakan alamat IPv4 LAN printer (contoh 192.168.1.50).");
+    throw new Error("Use the printer's LAN IPv4 address (for example 192.168.1.50).");
   }
   const octets = m.slice(1).map(Number);
-  if (octets.some((n) => n > 255)) throw new Error("IP tidak valid.");
+  if (octets.some((n) => n > 255)) throw new Error("Invalid IP address.");
   const [a, b] = octets;
   const privateLan =
     a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
   if (!privateLan) {
-    throw new Error("Hanya IP LAN privat (10/8, 172.16-31, 192.168/16) yang diizinkan.");
+    throw new Error("Only private LAN IPs (10/8, 172.16-31, 192.168/16) are allowed.");
   }
 }
 
 function assertConn(conn: BambuConnection, needSerial = true) {
   assertSafeHost(conn.host);
-  if (!conn.accessCode.trim()) throw new Error("Access code printer wajib diisi.");
+  if (!conn.accessCode.trim()) throw new Error("Printer access code is required.");
   if (needSerial && !/^[A-Za-z0-9]{6,32}$/.test(conn.serial.trim())) {
-    throw new Error("Serial printer tidak valid (huruf/angka, ada di layar printer).");
+    throw new Error("Invalid printer serial (letters and digits, shown on the printer screen).");
   }
 }
 
@@ -127,7 +127,7 @@ async function withMqtt<T>(
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await new Promise<void>((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error("Timeout MQTT ke printer.")), timeoutMs);
+      timer = setTimeout(() => reject(new Error("MQTT connection to the printer timed out.")), timeoutMs);
       client.once("error", (err) => reject(err instanceof Error ? err : new Error(String(err))));
       client.once("connect", () => {
         client.subscribe(`device/${serial}/report`, { qos: 0 }, (err) =>
@@ -139,7 +139,7 @@ async function withMqtt<T>(
       run(session),
       new Promise<never>((_, reject) => {
         clearTimeout(timer);
-        timer = setTimeout(() => reject(new Error("Printer tidak membalas perintah. Cek layar printer: file mungkin sudah terkirim dan print sudah dimulai")), timeoutMs);
+        timer = setTimeout(() => reject(new Error("The printer did not acknowledge the command. Check the printer screen: the file may already be uploaded and the print started")), timeoutMs);
       }),
     ]);
   } finally {
@@ -203,7 +203,7 @@ export async function fetchPrinterStatus(conn: BambuConnection): Promise<Printer
         const finish = () => {
           clearTimeout(settle);
           if (typeof merged.gcode_state === "string") resolve(summarize(merged));
-          else reject(new Error("Printer tidak mengirim status. Periksa serial dan access code."));
+          else reject(new Error("The printer sent no status. Check the serial and access code."));
         };
         s.onReport((msg) => {
           const print = msg.print;

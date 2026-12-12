@@ -36,13 +36,13 @@ const inputClass =
   "h-8 w-full rounded-lg border border-[var(--editor-line-strong)] bg-[var(--editor-bg)] px-2 text-sm outline-none focus:border-[var(--editor-accent)]";
 
 const STATE_LABEL: Record<string, string> = {
-  IDLE: "Siaga",
-  PREPARE: "Menyiapkan",
-  RUNNING: "Mencetak",
-  PAUSE: "Dijeda",
-  FINISH: "Selesai",
-  FAILED: "Gagal",
-  UNKNOWN: "Tidak diketahui",
+  IDLE: "Idle",
+  PREPARE: "Preparing",
+  RUNNING: "Printing",
+  PAUSE: "Paused",
+  FINISH: "Finished",
+  FAILED: "Failed",
+  UNKNOWN: "Unknown",
 };
 
 const ACTIVE_STATES = new Set(["PREPARE", "RUNNING", "PAUSE"]);
@@ -50,37 +50,8 @@ const POLL_MS = 3000;
 
 function formatRemaining(min: number | null, t: TFn): string {
   if (min === null) return "-";
-  if (min < 60) return t("{m} mnt", { m: min });
-  return t("{h} j {m} mnt", { h: Math.floor(min / 60), m: min % 60 });
-}
-
-/** Messages from /api/print are Indonesian source text; some embed dynamic values. */
-function localizeServer(text: string, t: TFn): string {
-  const control = /^(Dijeda|Dilanjutkan|Dibatalkan): perintah terkirim ke printer\.$/.exec(text);
-  if (control) {
-    return t("{label}: perintah terkirim ke printer.", { label: t(control[1]) });
-  }
-  const stored = /^File (.+) tersimpan di penyimpanan printer\. Pilih file itu di layar printer lalu tekan Print\.$/.exec(text);
-  if (stored) {
-    return t("File {name} tersimpan di penyimpanan printer. Pilih file itu di layar printer lalu tekan Print.", {
-      name: stored[1],
-    });
-  }
-  const sent = /^File (.+) terkirim dan perintah print dikirim ke A1\.$/.exec(text);
-  if (sent) {
-    return t("File {name} terkirim dan perintah print dikirim ke A1.", { name: sent[1] });
-  }
-  const failed =
-    /^Gagal: ([\s\S]*)\. Pastikan app berjalan dengan npm run dev di PC satu LAN dengan A1 \(Mode LAN aktif\)\.$/.exec(
-      text,
-    );
-  if (failed) {
-    return t(
-      "Gagal: {message}. Pastikan app berjalan dengan npm run dev di PC satu LAN dengan A1 (Mode LAN aktif).",
-      { message: failed[1] },
-    );
-  }
-  return t(text);
+  if (min < 60) return t("{m} min", { m: min });
+  return t("{h} h {m} min", { h: Math.floor(min / 60), m: min % 60 });
 }
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
@@ -90,7 +61,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
     body: JSON.stringify(body),
   });
   const data = (await res.json()) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error || "Permintaan ke printer gagal.");
+  if (!res.ok) throw new Error(data.error || "The printer request failed.");
   return data;
 }
 
@@ -137,7 +108,7 @@ function LanPrintBody({ printer, onPrinter, gcode, baseName, bedWidth, empty }: 
     const s = await refresh(false);
     setBusy(null);
     if (s) {
-      setMessage("Terhubung ke printer.");
+      setMessage("Connected to the printer.");
       setWatching(true);
     }
   };
@@ -219,7 +190,7 @@ function LanPrintBody({ printer, onPrinter, gcode, baseName, bedWidth, empty }: 
   return (
     <div className="space-y-3">
       <div>
-        <FieldLabel htmlFor="lan-host">{t("IP printer")}</FieldLabel>
+        <FieldLabel htmlFor="lan-host">{t("Printer IP")}</FieldLabel>
         <input
           id="lan-host"
           className={inputClass}
@@ -252,7 +223,7 @@ function LanPrintBody({ printer, onPrinter, gcode, baseName, bedWidth, empty }: 
       </div>
 
       <ActionButton onClick={() => void test()} disabled={!ready || !!busy}>
-        <Wifi className="size-3.5" /> {busy === "test" ? t("Menguji...") : t("Tes koneksi dan status")}
+        <Wifi className="size-3.5" /> {busy === "test" ? t("Testing...") : t("Test connection and status")}
       </ActionButton>
 
       {status && (
@@ -279,7 +250,7 @@ function LanPrintBody({ printer, onPrinter, gcode, baseName, bedWidth, empty }: 
                 <span>
                   {t("Layer {a}/{b}", { a: status.layer ?? "-", b: status.totalLayers ?? "-" })}
                 </span>
-                <span>{t("Sisa {time}", { time: formatRemaining(status.remainingMin, t) })}</span>
+                <span>{t("Left {time}", { time: formatRemaining(status.remainingMin, t) })}</span>
               </div>
             </>
           )}
@@ -290,7 +261,7 @@ function LanPrintBody({ printer, onPrinter, gcode, baseName, bedWidth, empty }: 
           )}
           {(status.errorCode !== 0 || status.hmsCount > 0) && (
             <p className="text-[11px] text-[var(--editor-danger)]">
-              {t("Printer melaporkan peringatan ({hms} HMS, kode {code}). Cek layar printer.", {
+              {t("The printer reported a warning ({hms} HMS, code {code}). Check the printer screen.", {
                 hms: status.hmsCount,
                 code: status.errorCode,
               })}
@@ -300,23 +271,23 @@ function LanPrintBody({ printer, onPrinter, gcode, baseName, bedWidth, empty }: 
             <div className="flex gap-2">
               {status.state === "PAUSE" ? (
                 <ActionButton onClick={() => void control("resume")} disabled={busy === "control"}>
-                  <Play className="size-3.5" /> {t("Lanjut")}
+                  <Play className="size-3.5" /> {t("Resume")}
                 </ActionButton>
               ) : (
                 <ActionButton onClick={() => void control("pause")} disabled={busy === "control"}>
-                  <Pause className="size-3.5" /> {t("Jeda")}
+                  <Pause className="size-3.5" /> {t("Pause")}
                 </ActionButton>
               )}
               {confirm === "stop" ? (
                 <>
                   <ActionButton tone="danger" onClick={() => void control("stop")}>
-                    {t("Ya, batalkan")}
+                    {t("Yes, cancel")}
                   </ActionButton>
-                  <ActionButton onClick={() => setConfirm(null)}>{t("Tidak")}</ActionButton>
+                  <ActionButton onClick={() => setConfirm(null)}>{t("No")}</ActionButton>
                 </>
               ) : (
                 <ActionButton tone="danger" onClick={() => setConfirm("stop")}>
-                  <Square className="size-3.5" /> {t("Batal")}
+                  <Square className="size-3.5" /> {t("Cancel")}
                 </ActionButton>
               )}
             </div>
@@ -325,21 +296,21 @@ function LanPrintBody({ printer, onPrinter, gcode, baseName, bedWidth, empty }: 
       )}
 
       <SegButtons
-        label={t("Format kirim")}
+        label={t("Send format")}
         value={format}
         options={[
-          { value: "3mf", label: t(".gcode.3mf (kirim dan print)") },
-          { value: "gcode", label: t("G-code mentah (kirim saja)") },
+          { value: "3mf", label: t(".gcode.3mf (send and print)") },
+          { value: "gcode", label: t("Raw G-code (send only)") },
         ]}
         onChange={setFormat}
       />
       <p className="-mt-1 text-[11px] leading-relaxed text-[var(--editor-muted)]">
         {format === "3mf"
           ? t(
-              "Dikirim sebagai proyek .gcode.3mf lewat FTPS, lalu dijalankan dengan perintah project_file.",
+              "Sent as a .gcode.3mf project over FTPS, then started with the project_file command.",
             )
           : t(
-              "G-code mentah hanya disimpan ke penyimpanan printer dan tidak langsung dicetak. Mulai print secara manual dari layar printer.",
+              "Raw G-code is only stored on the printer and is not printed right away. Start the print manually from the printer screen.",
             )}
       </p>
 
@@ -349,14 +320,14 @@ function LanPrintBody({ printer, onPrinter, gcode, baseName, bedWidth, empty }: 
         <div className="space-y-2 rounded-lg border border-[var(--editor-travel)]/40 bg-[var(--editor-travel)]/10 p-2.5">
           <p className="text-xs leading-relaxed text-[var(--editor-travel)]">
             {t(
-              "Printer akan langsung bergerak. Pastikan pena sudah diangkat, kertas rata dan terkunci, dan area gambar bebas.",
+              "The printer will start moving right away. Make sure the pen is lifted, the paper is flat and secured, and the drawing area is clear.",
             )}
           </p>
           <div className="flex gap-2">
             <ActionButton tone="primary" onClick={() => void send()}>
-              <Printer className="size-3.5" /> {t("Ya, print")}
+              <Printer className="size-3.5" /> {t("Yes, print")}
             </ActionButton>
-            <ActionButton onClick={() => setConfirm(null)}>{t("Batal")}</ActionButton>
+            <ActionButton onClick={() => setConfirm(null)}>{t("Cancel")}</ActionButton>
           </div>
         </div>
       ) : (
@@ -368,31 +339,31 @@ function LanPrintBody({ printer, onPrinter, gcode, baseName, bedWidth, empty }: 
         >
           {format === "3mf" ? <Printer className="size-3.5" /> : <Send className="size-3.5" />}{" "}
           {busy === "send"
-            ? t("Mengirim...")
+            ? t("Sending...")
             : format === "3mf"
-              ? t("Kirim dan print")
-              : t("Kirim ke printer")}
+              ? t("Send and print")
+              : t("Send to printer")}
         </ActionButton>
       )}
 
       {accepted === true && (
-        <p className="text-[11px] text-[var(--editor-accent)]">{t("Printer sudah menerima job.")}</p>
+        <p className="text-[11px] text-[var(--editor-accent)]">{t("The printer has accepted the job.")}</p>
       )}
       {accepted === false && (
         <p className="text-[11px] text-[var(--editor-danger)]">
-          {t("Printer belum memulai job setelah 40 detik. Cek layar printer atau coba format lain.")}
+          {t("The printer has not started the job after 40 seconds. Check the printer screen or try another format.")}
         </p>
       )}
       {message && (
         <p className="flex items-start gap-2 rounded-lg border border-[var(--editor-accent)]/40 bg-[var(--editor-accent-dim)] px-2.5 py-2 text-xs leading-relaxed text-[var(--editor-accent)]">
           <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" />
-          {localizeServer(message, t)}
+          {message}
         </p>
       )}
       {error && (
         <p className="flex items-start gap-2 rounded-lg border border-[var(--editor-danger)]/40 bg-[var(--editor-danger)]/10 px-2.5 py-2 text-xs leading-relaxed text-[var(--editor-danger)]">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-          {localizeServer(error, t)}
+          {error}
         </p>
       )}
     </div>
@@ -427,15 +398,15 @@ export function LanPrintDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={t("Print langsung (LAN)")}
+        aria-label={t("Direct print (LAN)")}
         className="flex max-h-[90vh] w-full max-w-md flex-col rounded-2xl border border-[var(--editor-line-strong)] bg-[var(--editor-panel)] shadow-2xl"
       >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--editor-line)] px-4 py-3">
-          <h2 className="text-sm font-semibold">{t("Print langsung (LAN)")}</h2>
+          <h2 className="text-sm font-semibold">{t("Direct print (LAN)")}</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label={t("Tutup")}
+            aria-label={t("Close")}
             className="inline-flex size-7 items-center justify-center rounded-lg text-[var(--editor-muted)] hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)]"
           >
             <X className="size-4" />

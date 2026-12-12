@@ -41,14 +41,14 @@ export function ExportDialog({
   const is3mf = state.kind === "3mf";
   const steps = is3mf
     ? [
-        t("Buka Bambu Studio, lalu seret (drag and drop) file ini ke jendelanya, atau pilih File, Open Project."),
-        t("Periksa pratinjau di tab Preview, lalu tekan Print Plate."),
-        t("Pilih printer Bambu Lab A1 Anda dan kirim, atau simpan ke microSD."),
+        t("Open Bambu Studio, then drag and drop this file into its window, or choose File, Open Project."),
+        t("Check the result in the Preview tab, then press Print Plate."),
+        t("Pick your Bambu Lab A1 printer and send it, or save it to a microSD card."),
       ]
     : [
-        t("Salin file .gcode ke kartu microSD printer Bambu Lab Anda dengan card reader USB di komputer Anda."),
-        t("Masukkan microSD ke slot di printer A1."),
-        t("Di layar printer buka Files lalu SD Card, pilih file ini, dan mulai cetak."),
+        t("Copy the .gcode file to your Bambu Lab printer microSD card using a USB card reader on your computer."),
+        t("Insert the microSD card into the slot on the A1 printer."),
+        t("On the printer screen open Files, then SD Card, pick this file and start printing."),
       ];
 
   return (
@@ -61,7 +61,7 @@ export function ExportDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={is3mf ? t("Ekspor .gcode.3mf") : t("Ekspor G-code")}
+        aria-label={is3mf ? t("Export .gcode.3mf") : t("Export G-code")}
         className="w-full max-w-md space-y-3 rounded-2xl border border-[var(--editor-line-strong)] bg-[var(--editor-panel)] p-4 shadow-2xl"
       >
         <div className="flex items-start gap-3">
@@ -77,10 +77,10 @@ export function ExportDialog({
           <div className="min-w-0">
             <h2 className="text-sm font-semibold">
               {working
-                ? t("Membuat file...")
+                ? t("Creating file...")
                 : state.status === "error"
-                  ? t("Gagal membuat file")
-                  : t("File siap")}
+                  ? t("Could not create the file")
+                  : t("File ready")}
             </h2>
             <p className="break-all text-xs text-[var(--editor-muted)]">
               {state.status === "error" ? state.error : state.fileName}
@@ -92,7 +92,7 @@ export function ExportDialog({
           <>
             <PenLiftWarning />
             <p className="text-xs font-medium">
-              {is3mf ? t("Langkah berikutnya di Bambu Studio") : t("Langkah berikutnya di printer")}
+              {is3mf ? t("Next steps in Bambu Studio") : t("Next steps on the printer")}
             </p>
             <ol className="space-y-2">
               {steps.map((s, i) => (
@@ -107,7 +107,7 @@ export function ExportDialog({
             {penOrder.length > 1 && (
               <div className="rounded-lg border border-[var(--editor-line-strong)] bg-[var(--editor-panel-2)] p-2 text-xs leading-relaxed">
                 <p className="font-medium text-[var(--editor-text)]">
-                  {t("Urutan pena (printer jeda di tiap pergantian)")}
+                  {t("Pen order (the printer pauses at each change)")}
                 </p>
                 <ol className="mt-1.5 space-y-1">
                   {penOrder.map((p, i) => (
@@ -129,7 +129,7 @@ export function ExportDialog({
               <div className="rounded-lg border border-[var(--editor-accent)]/40 bg-[var(--editor-panel-2)] p-2 text-xs leading-relaxed">
                 <p className="flex items-center gap-1.5 font-medium text-[var(--editor-text)]">
                   <TriangleAlert className="size-3.5 shrink-0 text-[var(--editor-accent)]" />
-                  {t("Sebelum Print Plate, matikan (Off) semua opsi ini di Bambu Studio:")}
+                  {t("Before Print Plate, turn all of these options Off in Bambu Studio:")}
                 </p>
                 <ul className="mt-1.5 list-disc space-y-0.5 pl-6 text-[var(--editor-muted)]">
                   <li>{t("Timelapse")}</li>
@@ -137,13 +137,13 @@ export function ExportDialog({
                   <li>{t("Auto Bed Leveling")}</li>
                 </ul>
                 <p className="mt-1.5 text-[var(--editor-muted)]">
-                  {t("Opsi ini membuat printer menjalankan rutinitas FDM yang tidak dibutuhkan pen plotter.")}
+                  {t("These options make the printer run FDM routines that a pen plotter does not need.")}
                 </p>
               </div>
             )}
             {bedLeveling && (
               <p className="rounded-lg border border-[var(--editor-line-strong)] bg-[var(--editor-panel-2)] p-2 text-xs leading-relaxed text-[var(--editor-muted)]">
-                {t("Bed leveling aktif: lepas pena sebelum printer mulai mengukur, lalu pasang saat jeda berikutnya.")}
+                {t("Bed leveling is on: remove the pen before the printer starts probing, then install it at the next pause.")}
               </p>
             )}
           </>
@@ -157,7 +157,7 @@ export function ExportDialog({
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--editor-line-strong)] bg-[var(--editor-panel-2)] px-3 text-xs font-medium hover:border-[var(--editor-muted)]"
             >
               <Download className="size-3.5" />
-              {t("Unduh lagi")}
+              {t("Download again")}
             </button>
           )}
           <button
@@ -167,7 +167,7 @@ export function ExportDialog({
             disabled={working}
             className="inline-flex h-8 items-center rounded-lg bg-[var(--editor-accent)] px-3 text-xs font-medium text-[var(--editor-bg)] hover:brightness-110 disabled:opacity-50"
           >
-            {t("Tutup")}
+            {t("Close")}
           </button>
         </div>
       </div>

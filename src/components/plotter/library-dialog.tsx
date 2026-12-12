@@ -10,7 +10,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang, useT } from "@/lib/i18n";
 import {
   type ProjectMeta,
@@ -18,12 +18,17 @@ import {
   exportProjectText,
   importProjectText,
   listProjects,
+  makeThumbnail,
   renameProjectRecord,
 } from "@/lib/plotter/project-library";
+import { buildTemplateDocument, TEMPLATES } from "@/lib/plotter/templates";
+import type { PlotterMachineSettings } from "@/lib/plotter/types";
 import { ActionButton } from "./editor-ui";
 
 type Props = {
   currentId: string | null;
+  machine: PlotterMachineSettings;
+  onTemplate: (id: string) => void;
   onClose: () => void;
   onOpen: (id: string) => void;
   onNew: () => void;
@@ -32,7 +37,7 @@ type Props = {
 };
 
 function formatDate(ts: number, lang: string): string {
-  return new Date(ts).toLocaleString(lang === "en" ? "en-US" : "id-ID", {
+  return new Date(ts).toLocaleString(lang === "en" ? "en-US" : lang, {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -43,6 +48,8 @@ function formatDate(ts: number, lang: string): string {
 
 export function LibraryDialog({
   currentId,
+  machine,
+  onTemplate,
   onClose,
   onOpen,
   onNew,
@@ -82,6 +89,15 @@ export function LibraryDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const templateThumbs = useMemo(
+    () =>
+      TEMPLATES.map((tpl) => ({
+        tpl,
+        thumb: makeThumbnail(buildTemplateDocument(tpl, machine), machine),
+      })),
+    [machine],
+  );
+
   const run = async (fn: () => Promise<void>) => {
     try {
       await fn();
@@ -101,24 +117,24 @@ export function LibraryDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={t("Pustaka proyek")}
+        aria-label={t("Project library")}
         className="flex max-h-[85dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[var(--editor-line-strong)] bg-[var(--editor-panel)] shadow-2xl"
       >
         <div className="flex items-center gap-2 border-b border-[var(--editor-line)] px-4 py-3">
-          <h2 className="text-sm font-semibold">{t("Pustaka proyek")}</h2>
+          <h2 className="text-sm font-semibold">{t("Project library")}</h2>
           <span className="text-xs text-[var(--editor-muted)]">
-            {t("Tersimpan di browser ini")}
+            {t("Saved in this browser")}
           </span>
           <div className="ml-auto flex items-center gap-2">
             <ActionButton onClick={() => fileRef.current?.click()}>
-              <Upload className="size-3.5" /> {t("Impor")}
+              <Upload className="size-3.5" /> {t("Import")}
             </ActionButton>
             <ActionButton tone="primary" onClick={onNew}>
-              <FilePlus2 className="size-3.5" /> {t("Proyek baru")}
+              <FilePlus2 className="size-3.5" /> {t("New project")}
             </ActionButton>
             <button
               type="button"
-              aria-label={t("Tutup")}
+              aria-label={t("Close")}
               onClick={onClose}
               className="inline-flex size-8 items-center justify-center rounded-lg text-[var(--editor-muted)] hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)]"
             >
@@ -147,12 +163,50 @@ export function LibraryDialog({
           </p>
         )}
         <div className="editor-scroll min-h-0 flex-1 overflow-y-auto p-4">
+          <section aria-labelledby="template-heading" className="mb-5">
+            <h3
+              id="template-heading"
+              className="text-[11px] font-semibold uppercase tracking-wider text-[var(--editor-muted)]"
+            >
+              {t("Start from a template")}
+            </h3>
+            <p className="mt-1 text-xs text-[var(--editor-muted)]">
+              {t("Opens as a new project. Your current project stays in the library.")}
+            </p>
+            <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+              {templateThumbs.map(({ tpl, thumb }) => (
+                <li key={tpl.id}>
+                  <button
+                    type="button"
+                    onClick={() => onTemplate(tpl.id)}
+                    title={t(tpl.description)}
+                    aria-label={`${t("Use template")}: ${t(tpl.name)}`}
+                    data-testid="template-card"
+                    className="group flex w-full flex-col overflow-hidden rounded-xl border border-[var(--editor-line)] bg-[var(--editor-panel-2)] text-left hover:border-[var(--editor-accent)] focus-visible:border-[var(--editor-accent)] focus-visible:outline-none"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={thumb}
+                      alt=""
+                      className="aspect-square w-full bg-[#10161a] object-contain"
+                    />
+                    <span className="truncate px-2.5 py-2 text-xs font-medium group-hover:text-[var(--editor-accent)]">
+                      {t(tpl.name)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--editor-muted)]">
+            {t("Project library")}
+          </h3>
           {items === null ? (
-            <p className="text-sm text-[var(--editor-muted)]">{t("Memuat...")}</p>
+            <p className="text-sm text-[var(--editor-muted)]">{t("Loading...")}</p>
           ) : items.length === 0 ? (
             <p className="py-8 text-center text-sm text-[var(--editor-muted)]">
               {t(
-                "Belum ada proyek tersimpan. Proyek yang sedang dikerjakan akan masuk ke sini otomatis.",
+                "No saved projects yet. The project you are working on is added here automatically.",
               )}
             </p>
           ) : (
@@ -182,7 +236,7 @@ export function LibraryDialog({
                       >
                         <input
                           autoFocus
-                          aria-label={t("Nama proyek")}
+                          aria-label={t("Project name")}
                           value={renaming.name}
                           onChange={(e) =>
                             setRenaming({ id: p.id, name: e.target.value })
@@ -190,7 +244,7 @@ export function LibraryDialog({
                           className="h-8 min-w-0 flex-1 rounded-lg border border-[var(--editor-accent)] bg-[var(--editor-bg)] px-2 text-sm outline-none"
                         />
                         <ActionButton tone="primary" onClick={() => {}}>
-                          {t("Simpan")}
+                          {t("Save")}
                         </ActionButton>
                       </form>
                     ) : (
@@ -200,12 +254,12 @@ export function LibraryDialog({
                             {p.name}
                           </div>
                           <div className="text-[11px] text-[var(--editor-muted)]">
-                            {t("{n} objek", { n: p.objectCount })} · {formatDate(p.updatedAt, lang)}
+                            {t("{n} objects", { n: p.objectCount })} · {formatDate(p.updatedAt, lang)}
                           </div>
                         </div>
                         {p.id === currentId && (
                           <span className="shrink-0 rounded-full bg-[var(--editor-accent-dim)] px-2 py-0.5 text-[10px] font-medium text-[var(--editor-accent)]">
-                            {t("Aktif")}
+                            {t("Active")}
                           </span>
                         )}
                       </div>
@@ -215,16 +269,16 @@ export function LibraryDialog({
                         onClick={() => onOpen(p.id)}
                         disabled={p.id === currentId}
                       >
-                        <FolderOpen className="size-3.5" /> {t("Buka")}
+                        <FolderOpen className="size-3.5" /> {t("Open")}
                       </ActionButton>
                       <ActionButton
-                        title={t("Ganti nama")}
+                        title={t("Rename")}
                         onClick={() => setRenaming({ id: p.id, name: p.name })}
                       >
                         <Pencil className="size-3.5" />
                       </ActionButton>
                       <ActionButton
-                        title={t("Duplikat")}
+                        title={t("Duplicate")}
                         onClick={() =>
                           void run(
                             async () =>
@@ -235,7 +289,7 @@ export function LibraryDialog({
                         <Copy className="size-3.5" />
                       </ActionButton>
                       <ActionButton
-                        title={t("Ekspor .a1plot.json")}
+                        title={t("Export .a1plot.json")}
                         onClick={() =>
                           void run(async () => {
                             const out = await exportProjectText(p.id);
@@ -253,12 +307,12 @@ export function LibraryDialog({
                             void run(() => onDelete(p.id));
                           }}
                         >
-                          {t("Ya, hapus")}
+                          {t("Yes, delete")}
                         </ActionButton>
                       ) : (
                         <ActionButton
                           tone="danger"
-                          title={t("Hapus")}
+                          title={t("Delete")}
                           onClick={() => setConfirmDelete(p.id)}
                         >
                           <Trash2 className="size-3.5" />

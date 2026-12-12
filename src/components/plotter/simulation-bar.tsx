@@ -41,7 +41,7 @@ export function SimulationBar({
         <button
           type="button"
           onClick={onPlayPause}
-          aria-label={playing ? t("Jeda simulasi") : t("Putar simulasi")}
+          aria-label={playing ? t("Pause simulation") : t("Play simulation")}
           className="flex size-8 items-center justify-center rounded-lg bg-[var(--editor-accent)] text-[#04201c] hover:brightness-110"
         >
           {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
@@ -49,8 +49,8 @@ export function SimulationBar({
         <button
           type="button"
           onClick={onRestart}
-          aria-label={t("Ulang dari awal")}
-          title={t("Ulang dari awal")}
+          aria-label={t("Restart")}
+          title={t("Restart")}
           className="flex size-8 items-center justify-center rounded-lg text-[var(--editor-muted)] hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)]"
         >
           <RotateCcw className="size-4" />
@@ -58,7 +58,7 @@ export function SimulationBar({
       </div>
       <input
         type="range"
-        aria-label={t("Posisi simulasi")}
+        aria-label={t("Simulation position")}
         className="sim-range order-last h-5 w-full min-w-0 sm:order-none sm:w-auto sm:flex-1"
         min={0}
         max={Math.max(total, 0.001)}
@@ -92,12 +92,12 @@ export function SimulationBar({
           onChange={(e) => onShowTravel(e.target.checked)}
           className="accent-[var(--editor-accent)]"
         />
-        {t("Jalur pindah")}
+        {t("Travel moves")}
       </label>
       <button
         type="button"
         onClick={onClose}
-        aria-label={t("Tutup simulasi")}
+        aria-label={t("Close simulation")}
         className="ml-auto flex size-8 items-center justify-center rounded-lg text-[var(--editor-muted)] hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)] sm:ml-0"
       >
         <X className="size-4" />

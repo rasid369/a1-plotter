@@ -79,27 +79,27 @@ export function OpsPanel({
   return (
     <>
       {paper && (
-        <Section title={t("Kertas")}>
+        <Section title={t("Paper")}>
           <div className="flex flex-wrap gap-2">
             <ActionButton
               onClick={() => onFitPaper("contain")}
-              title={t("Skala seragam, ditengahkan di dalam margin")}
+              title={t("Uniform scale, centered within the margin")}
             >
-              <Frame className="size-3.5" /> {t("Pas ke kertas")}
+              <Frame className="size-3.5" /> {t("Fit to paper")}
             </ActionButton>
             <ActionButton
               onClick={() => onFitPaper("stretch")}
-              title={t("Regangkan hingga memenuhi area di dalam margin")}
+              title={t("Stretch to fill the area inside the margin")}
             >
-              <Maximize className="size-3.5" /> {t("Isi halaman")}
+              <Maximize className="size-3.5" /> {t("Fill page")}
             </ActionButton>
           </div>
         </Section>
       )}
       {pens.length > 1 && (
-        <Section title={t("Pena")}>
+        <Section title={t("Pen")}>
           <div>
-            <FieldLabel htmlFor="ops-pen">{t("Gambar dengan")}</FieldLabel>
+            <FieldLabel htmlFor="ops-pen">{t("Draw with")}</FieldLabel>
             <div className="flex items-center gap-2">
               <span
                 className="size-4 shrink-0 rounded-full border border-[var(--editor-line-strong)]"
@@ -114,7 +114,7 @@ export function OpsPanel({
                 onChange={(e) => onAssignPen(ids, e.target.value)}
                 className="h-8 w-full rounded-lg border border-[var(--editor-line-strong)] bg-[var(--editor-bg)] px-2 text-sm outline-none focus:border-[var(--editor-accent)]"
               >
-                {penValue === "" && <option value="">{t("Campuran")}</option>}
+                {penValue === "" && <option value="">{t("Mixed")}</option>}
                 {pens.map((p) => (
                   <option key={p.id} value={p.id}>
                     {t(p.name)}
@@ -125,13 +125,13 @@ export function OpsPanel({
           </div>
         </Section>
       )}
-      <Section title={t("Isi pola")}>
+      <Section title={t("Pattern fill")}>
         <SelectField
           id="fill-kind"
-          label={t("Pola")}
+          label={t("Pattern")}
           value={fill.kind}
           options={[
-            { value: "lines", label: t("Garis sejajar") },
+            { value: "lines", label: t("Parallel lines") },
             { value: "grid", label: "Grid" },
             { value: "spiral", label: t("Spiral") },
             { value: "hexagon", label: "Hexagon" },
@@ -141,7 +141,7 @@ export function OpsPanel({
         <div className="grid grid-cols-2 gap-2">
           <NumberField
             id="fill-spacing"
-            label={t("Spasi")}
+            label={t("Spacing")}
             value={fillNow.spacing}
             suffix="mm"
             step={0.5}
@@ -155,7 +155,7 @@ export function OpsPanel({
           {fill.kind !== "spiral" && (
             <NumberField
               id="fill-angle"
-              label={t("Sudut")}
+              label={t("Angle")}
               value={fill.angle}
               suffix="°"
               step={5}
@@ -172,7 +172,7 @@ export function OpsPanel({
         {(fill.kind === "lines" || fill.kind === "grid") && (
           <ToggleRow
             id="fill-auto"
-            label={t("Sudut otomatis (angkat pena minimal)")}
+            label={t("Auto angle (fewest pen lifts)")}
             checked={fill.autoAngle}
             onChange={(v) => setFill({ ...fill, autoAngle: v })}
           />
@@ -180,17 +180,17 @@ export function OpsPanel({
         {fill.kind === "lines" && (
           <ToggleRow
             id="fill-connect"
-            label={t("Sambung jadi zigzag")}
+            label={t("Connect as zigzag")}
             checked={fill.connect}
             onChange={(v) => setFill({ ...fill, connect: v })}
           />
         )}
         <ActionButton tone="primary" onClick={() => onFill(fillNow)}>
-          {t("Buat isi pola")}
+          {t("Create pattern fill")}
         </ActionButton>
         <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
           {t(
-            "Hanya bentuk tertutup yang bisa diisi. Hasilnya objek baru; objek asal tetap ada.",
+            "Only closed shapes can be filled. The result is a new object; the original stays.",
           )}
         </p>
       </Section>
@@ -199,7 +199,7 @@ export function OpsPanel({
         <div className="grid grid-cols-2 gap-2">
           <NumberField
             id="off-dist"
-            label={t("Jarak (negatif = ke dalam)")}
+            label={t("Distance (negative = inward)")}
             value={offsetNow.distance}
             suffix="mm"
             step={0.5}
@@ -212,7 +212,7 @@ export function OpsPanel({
           />
           <NumberField
             id="off-count"
-            label={t("Jumlah garis")}
+            label={t("Number of lines")}
             value={offset.count}
             digits={0}
             step={1}
@@ -223,18 +223,18 @@ export function OpsPanel({
         </div>
         <SelectField
           id="off-join"
-          label={t("Sudut")}
+          label={t("Angle")}
           value={offset.join}
           options={[
-            { value: "round", label: t("Membulat") },
-            { value: "miter", label: t("Lancip") },
-            { value: "square", label: t("Dipotong rata") },
+            { value: "round", label: t("Round") },
+            { value: "miter", label: t("Miter") },
+            { value: "square", label: t("Square") },
           ]}
           onChange={(v) => setOffset({ ...offset, join: v as JoinKind })}
         />
         <ToggleRow
           id="off-replace"
-          label={t("Ganti objek asal")}
+          label={t("Replace original")}
           checked={replaceOffset}
           onChange={setReplaceOffset}
         />
@@ -242,7 +242,7 @@ export function OpsPanel({
           tone="primary"
           onClick={() => onOffset(offsetNow, replaceOffset)}
         >
-          {t("Buat offset")}
+          {t("Create offset")}
         </ActionButton>
       </Section>
 
@@ -258,27 +258,27 @@ export function OpsPanel({
             disabled={selected.length < 2}
             onClick={() => onBoolean("union")}
           >
-            {t("Gabung")}
+            {t("Union")}
           </ActionButton>
           <ActionButton
             disabled={selected.length < 2}
             onClick={() => onBoolean("difference")}
-            title={t("Objek terbawah dikurangi objek di atasnya")}
+            title={t("The bottom object minus the objects above it")}
           >
-            {t("Kurangi")}
+            {t("Subtract")}
           </ActionButton>
           <ActionButton
             disabled={selected.length < 2}
             onClick={() => onBoolean("intersection")}
           >
-            {t("Irisan")}
+            {t("Intersect")}
           </ActionButton>
         </div>
         <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
           {selected.length < 2
-            ? t("Pilih dua objek atau lebih (tahan Shift saat klik).")
+            ? t("Select two or more objects (hold Shift while clicking).")
             : t(
-                "Kurangi memotong objek terbawah dengan objek di atasnya. Objek asal diganti hasilnya; bisa diurungkan.",
+                "Subtract cuts the bottom object with the objects above it. The originals are replaced by the result; this can be undone.",
               )}
         </p>
       </Section>

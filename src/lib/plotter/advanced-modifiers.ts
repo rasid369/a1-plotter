@@ -97,15 +97,15 @@ const lineEdit: AdvModifierTool = {
   label: "Line Edit",
   input: "each",
   params: [
-    { id: "op", label: "Operasi", type: "select", default: "simplify", options: [
-      { value: "simplify", label: "Sederhanakan titik" },
-      { value: "smooth", label: "Haluskan sudut" },
-      { value: "jitter", label: "Goyangkan (tangan)" },
-      { value: "join", label: "Gabungkan ujung berdekatan" },
-      { value: "prune", label: "Hapus garis pendek" },
-      { value: "reverse", label: "Balik arah" },
+    { id: "op", label: "Operation", type: "select", default: "simplify", options: [
+      { value: "simplify", label: "Simplify points" },
+      { value: "smooth", label: "Smooth corners" },
+      { value: "jitter", label: "Jitter (hand drawn)" },
+      { value: "join", label: "Join nearby ends" },
+      { value: "prune", label: "Remove short lines" },
+      { value: "reverse", label: "Reverse direction" },
     ] },
-    { id: "amount", label: "Jumlah", type: "number", default: 0.2, min: 0, max: 50, step: 0.05, digits: 2 },
+    { id: "amount", label: "Count", type: "number", default: 0.2, min: 0, max: 50, step: 0.05, digits: 2 },
     seed(),
   ],
   run: ([paths], p) => {
@@ -143,15 +143,15 @@ const hatch: AdvModifierTool = {
   tipParam: "spacing",
   input: "each",
   params: [
-    { id: "kind", label: "Pola isi", type: "select", default: "lines", options: [
-      { value: "lines", label: "Garis" },
-      { value: "grid", label: "Kisi silang" },
-      { value: "hexagon", label: "Heksagon" },
+    { id: "kind", label: "Fill pattern", type: "select", default: "lines", options: [
+      { value: "lines", label: "Line" },
+      { value: "grid", label: "Cross grid" },
+      { value: "hexagon", label: "Hexagon" },
       { value: "spiral", label: "Spiral" },
     ] },
-    { id: "spacing", label: "Jarak", type: "number", default: 1.2, min: 0.1, max: 20, step: 0.05, digits: 2, suffix: "mm" },
-    { id: "angle", label: "Sudut", type: "number", default: 45, min: 0, max: 180, step: 5, suffix: "deg" },
-    { id: "outline", label: "Sertakan garis tepi", type: "toggle", default: true },
+    { id: "spacing", label: "Spacing", type: "number", default: 1.2, min: 0.1, max: 20, step: 0.05, digits: 2, suffix: "mm" },
+    { id: "angle", label: "Angle", type: "number", default: 45, min: 0, max: 180, step: 5, suffix: "deg" },
+    { id: "outline", label: "Include outline", type: "toggle", default: true },
   ],
   run: ([paths], p) => {
     const rings = closedRings(paths);
@@ -175,13 +175,13 @@ const underlay: AdvModifierTool = {
   input: "each",
   layer: "under",
   params: [
-    { id: "direction", label: "Arah", type: "select", default: "out", options: [
-      { value: "out", label: "Underlay (cincin keluar)" },
-      { value: "in", label: "Overlay (cincin ke dalam)" },
+    { id: "direction", label: "Direction", type: "select", default: "out", options: [
+      { value: "out", label: "Underlay (rings outward)" },
+      { value: "in", label: "Overlay (rings inward)" },
     ] },
-    { id: "distance", label: "Jarak cincin", type: "number", default: 1, min: 0.1, max: 20, step: 0.05, digits: 2, suffix: "mm" },
-    { id: "count", label: "Jumlah cincin", type: "number", default: 3, min: 1, max: 30, step: 1 },
-    { id: "fill", label: "Isi garis di dalam", type: "toggle", default: false },
+    { id: "distance", label: "Ring spacing", type: "number", default: 1, min: 0.1, max: 20, step: 0.05, digits: 2, suffix: "mm" },
+    { id: "count", label: "Ring count", type: "number", default: 3, min: 1, max: 30, step: 1 },
+    { id: "fill", label: "Line fill inside", type: "toggle", default: false },
   ],
   run: ([paths], p) => {
     const dir = str(p, "direction") === "in" ? -1 : 1;
@@ -222,8 +222,8 @@ const morph: AdvModifierTool = {
   label: "Morph / Loft",
   input: "pair",
   params: [
-    { id: "steps", label: "Langkah antara", type: "number", default: 12, min: 1, max: 100, step: 1 },
-    { id: "ends", label: "Sertakan bentuk awal dan akhir", type: "toggle", default: true },
+    { id: "steps", label: "In-between steps", type: "number", default: 12, min: 1, max: 100, step: 1 },
+    { id: "ends", label: "Include start and end shapes", type: "toggle", default: true },
   ],
   run: ([a, b], p) => {
     const pa = a.reduce((m, x) => (pathLength(x) > pathLength(m) ? x : m), a[0]);
@@ -249,14 +249,14 @@ const anamorph: AdvModifierTool = {
   label: "Anamorph",
   input: "each",
   params: [
-    { id: "mode", label: "Jenis", type: "select", default: "cylinder", options: [
-      { value: "cylinder", label: "Cermin silinder" },
-      { value: "polar", label: "Melingkar (polar)" },
-      { value: "perspective", label: "Perspektif" },
+    { id: "mode", label: "Type", type: "select", default: "cylinder", options: [
+      { value: "cylinder", label: "Cylinder mirror" },
+      { value: "polar", label: "Circular (polar)" },
+      { value: "perspective", label: "Perspective" },
     ] },
-    { id: "arc", label: "Sudut busur", type: "number", default: 180, min: 30, max: 360, step: 5, suffix: "deg" },
-    { id: "inner", label: "Radius dalam", type: "number", default: 0.3, min: 0, max: 0.9, step: 0.05, digits: 2 },
-    { id: "taper", label: "Penyempitan", type: "number", default: 0.5, min: 0, max: 0.95, step: 0.05, digits: 2 },
+    { id: "arc", label: "Arc angle", type: "number", default: 180, min: 30, max: 360, step: 5, suffix: "deg" },
+    { id: "inner", label: "Inner radius", type: "number", default: 0.3, min: 0, max: 0.9, step: 0.05, digits: 2 },
+    { id: "taper", label: "Taper", type: "number", default: 0.5, min: 0, max: 0.95, step: 0.05, digits: 2 },
   ],
   run: ([paths], p) => {
     const res = resample(paths, 0.5);
@@ -292,11 +292,11 @@ const shatter: AdvModifierTool = {
   label: "Shatter",
   input: "each",
   params: [
-    { id: "cols", label: "Kolom pecahan", type: "number", default: 6, min: 1, max: 30, step: 1 },
-    { id: "rows", label: "Baris pecahan", type: "number", default: 6, min: 1, max: 30, step: 1 },
-    { id: "spread", label: "Sebaran", type: "number", default: 4, min: 0, max: 50, step: 0.5, digits: 1, suffix: "mm" },
-    { id: "rotate", label: "Rotasi acak", type: "number", default: 15, min: 0, max: 180, step: 1, suffix: "deg" },
-    { id: "explode", label: "Menjauh dari pusat", type: "toggle", default: true },
+    { id: "cols", label: "Fragment columns", type: "number", default: 6, min: 1, max: 30, step: 1 },
+    { id: "rows", label: "Fragment rows", type: "number", default: 6, min: 1, max: 30, step: 1 },
+    { id: "spread", label: "Spread", type: "number", default: 4, min: 0, max: 50, step: 0.5, digits: 1, suffix: "mm" },
+    { id: "rotate", label: "Random rotation", type: "number", default: 15, min: 0, max: 180, step: 1, suffix: "deg" },
+    { id: "explode", label: "Move away from centre", type: "toggle", default: true },
     seed(),
   ],
   run: ([paths], p) => {
@@ -369,9 +369,9 @@ const droop: AdvModifierTool = {
   label: "Droop",
   input: "each",
   params: [
-    { id: "amount", label: "Jumlah turun", type: "number", default: 10, min: 0, max: 100, step: 0.5, digits: 1, suffix: "mm" },
-    { id: "power", label: "Kelengkungan", type: "number", default: 1.5, min: 0.3, max: 5, step: 0.1, digits: 1 },
-    { id: "sag", label: "Melorot di tengah", type: "toggle", default: true },
+    { id: "amount", label: "Drop amount", type: "number", default: 10, min: 0, max: 100, step: 0.5, digits: 1, suffix: "mm" },
+    { id: "power", label: "Curvature", type: "number", default: 1.5, min: 0.3, max: 5, step: 0.1, digits: 1 },
+    { id: "sag", label: "Sag in the middle", type: "toggle", default: true },
   ],
   run: ([paths], p) => {
     const res = resample(paths, 0.5);
@@ -403,10 +403,10 @@ export const ADV_MODIFIERS: AdvModifierTool[] = [
 ];
 
 export const PEN_PALETTES: Array<{ id: string; label: string; colors: string[] }> = [
-  { id: "classic", label: "Klasik", colors: ["#111111", "#d62828", "#1d4ed8", "#15803d", "#f59e0b", "#7c3aed"] },
+  { id: "classic", label: "Classic", colors: ["#111111", "#d62828", "#1d4ed8", "#15803d", "#f59e0b", "#7c3aed"] },
   { id: "pastel", label: "Pastel", colors: ["#f8a5c2", "#a2d2ff", "#b9fbc0", "#ffd6a5", "#cdb4db", "#fdffb6"] },
-  { id: "earth", label: "Bumi", colors: ["#3d2b1f", "#8c5a2b", "#b08968", "#606c38", "#283618", "#bc6c25"] },
-  { id: "ocean", label: "Laut", colors: ["#03045e", "#0077b6", "#00b4d8", "#90e0ef", "#2a9d8f", "#264653"] },
-  { id: "sunset", label: "Senja", colors: ["#370617", "#9d0208", "#e85d04", "#faa307", "#ffd60a", "#6a040f"] },
-  { id: "mono", label: "Monokrom", colors: ["#000000", "#333333", "#666666", "#999999"] },
+  { id: "earth", label: "Earth", colors: ["#3d2b1f", "#8c5a2b", "#b08968", "#606c38", "#283618", "#bc6c25"] },
+  { id: "ocean", label: "Ocean", colors: ["#03045e", "#0077b6", "#00b4d8", "#90e0ef", "#2a9d8f", "#264653"] },
+  { id: "sunset", label: "Sunset", colors: ["#370617", "#9d0208", "#e85d04", "#faa307", "#ffd60a", "#6a040f"] },
+  { id: "mono", label: "Monochrome", colors: ["#000000", "#333333", "#666666", "#999999"] },
 ];

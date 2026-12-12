@@ -18,49 +18,49 @@ export const DEFAULT_MACHINE: PlotterMachineSettings = {
   zHopSpeed: 30,
   nozzleOffset: true,
   nozzleDistance: DEFAULT_NOZZLE_DISTANCE,
-  startGcode: `;===== Bambu Lab A1 - Pen Plotter Start G-code (Hanya Homing Z, Tanpa Bed Leveling) =====
-G392 S0 ; matikan deteksi filamen tersumbat
-M104 S0 ; pastikan pemanas nozzle mati (probing dingin, aman untuk kertas)
-M140 S0 ; pastikan pemanas bed mati
-M106 S0 ; matikan kipas
+  startGcode: `;===== Bambu Lab A1 - Pen Plotter Start G-code (Z homing only, no bed leveling) =====
+G392 S0 ; disable clog detection
+M104 S0 ; make sure the nozzle heater is off (cold probing, safe for paper)
+M140 S0 ; make sure the bed heater is off
+M106 S0 ; fans off
 M106 P2 S0
 
-G90 ; koordinat absolut
-M83 ; extruder relatif
+G90 ; absolute coordinates
+M83 ; relative extruder
 
-;===== Homing X, Y, dan Z Saja (1x Sentuh Tengah Bed) =====
-G28 ; kalibrasi titik nol X, Y, lalu sentuh tengah bed 1x untuk mencari Z0
-G29.2 S0 ; matikan kompensasi mesh bed leveling lama agar bidang datar murni
-G1 Z15 F3000 ; angkat Z setinggi 15 mm
+;===== Home X, Y and Z only (one touch at the bed center) =====
+G28 ; home X and Y, then touch the bed center once to find Z0
+G29.2 S0 ; disable the old bed mesh compensation so the plane stays flat
+G1 Z15 F3000 ; raise Z to 15 mm
 
-;===== Jeda Pasang Pena di Pojok Margin & Ketinggian Aman 15 mm =====
-G1 X35 Y35 F6000 ; geser ke pojok margin kiri depan
-M400 U1 ; jeda mesin: pasang pena di poop chute, lalu tekan Resume
+;===== Pause to mount the pen at the margin corner, safe height 15 mm =====
+G1 X35 Y35 F6000 ; move to the front-left margin corner
+M400 U1 ; pause: mount the pen, then press Resume
 
-;===== Pertahankan Kalibrasi Tinggi Gambar (+0.5 mm) =====
-G92 Z9.9 ; setara persis dengan G92 Z-0.1 pada ketinggian Z15
-G1 Z5 F3000 ; turunkan ke posisi siap jalan (ujung pena masih melayang aman di atas kertas)`,
-  endGcode: `;===== Bambu Lab A1 - Pen Plotter End G-code (Anti Coretan Akhir) =====
-M400 ; pastikan semua gerakan gambar berhenti total
-G91 ; koordinat relatif
-G1 Z20 F3000 ; angkat pena 20 mm tegak lurus dengan cepat agar pegas langsung lepas
-G90 ; koordinat absolut
+;===== Keep the drawing height calibration (+0.5 mm) =====
+G92 Z9.9 ; equivalent to G92 Z-0.1 at a height of Z15
+G1 Z5 F3000 ; lower to the ready position (the pen tip still hovers safely above the paper)`,
+  endGcode: `;===== Bambu Lab A1 - Pen Plotter End G-code (no stray marks at the end) =====
+M400 ; wait until all drawing moves have fully stopped
+G91 ; relative coordinates
+G1 Z20 F3000 ; lift the pen 20 mm straight up quickly so the spring releases at once
+G90 ; absolute coordinates
 
-M104 S0 ; pastikan pemanas nozzle mati
-M140 S0 ; pastikan pemanas bed mati
-M106 S0 ; matikan kipas pendingin
+M104 S0 ; make sure the nozzle heater is off
+M140 S0 ; make sure the bed heater is off
+M106 S0 ; cooling fan off
 M106 P2 S0
 M106 P3 S0
 
-G91 ; koordinat relatif (Z absolut tergeser oleh G92 di start G-code)
-G1 Z80 F600 ; naikkan toolhead sebelum parkir
-G90 ; koordinat absolut
+G91 ; relative coordinates (absolute Z is shifted by the G92 in the start G-code)
+G1 Z80 F600 ; raise the toolhead before parking
+G90 ; absolute coordinates
 
-G1 X-48 Y180 F3600 ; parkir nozzle di poop chute
+G1 X-48 Y180 F3600 ; park the nozzle at the poop chute
 
 M220 S100 ; reset feedrate
-M201.2 K1.0 ; reset akselerasi
-M73.2 R1.0 ; reset estimasi waktu
+M201.2 K1.0 ; reset acceleration
+M73.2 R1.0 ; reset time estimate
 M1002 set_gcode_claim_speed_level : 0
 
 ;=====printer finish sound=========
@@ -87,6 +87,6 @@ M1006 A0 B20 L100 C37 D20 M30 E37 F20 N60
 M1006 W
 ;=====printer finish sound=========
 
-M400 ; pastikan semua gerakan dan bunyi selesai sebelum motor dimatikan
-M18 X Y Z ; matikan motor`,
+M400 ; wait until all moves and sounds finish before the motors are disabled
+M18 X Y Z ; disable motors`,
 };

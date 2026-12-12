@@ -45,18 +45,18 @@ export function ZCalibrationDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={t("Kalibrasi Z")}
+        aria-label={t("Z calibration")}
         className="flex max-h-[90vh] w-full max-w-md flex-col rounded-2xl border border-[var(--editor-line-strong)] bg-[var(--editor-panel)] shadow-2xl"
       >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--editor-line)] px-4 py-3">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
             <Crosshair className="size-4 text-[var(--editor-accent)]" />
-            {t("Kalibrasi Z")}
+            {t("Z calibration")}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label={t("Tutup")}
+            aria-label={t("Close")}
             className="inline-flex size-7 items-center justify-center rounded-lg text-[var(--editor-muted)] hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)]"
           >
             <X className="size-4" />
@@ -65,14 +65,14 @@ export function ZCalibrationDialog({
         <div className="space-y-3 overflow-y-auto p-4">
           <p className="text-xs leading-relaxed text-[var(--editor-muted)]">
             {t(
-              "Membuat .gcode.3mf yang menurunkan pena pelan-pelan ke tinggi Z yang dipilih lalu menahannya di sana. Kepala tidak pindah ke poop chute karena memakai penahan waktu, bukan jeda manual.",
+              "Creates a .gcode.3mf that slowly lowers the pen to the chosen Z height and holds it there. The head does not move to the poop chute because it uses a timed dwell, not a manual pause.",
             )}
           </p>
           <PenLiftWarning noPause />
           <div className="grid grid-cols-2 gap-2">
             <NumberField
               id="zc-z"
-              label={t("Tinggi Z yang ditahan")}
+              label={t("Z height to hold")}
               value={z}
               suffix="mm"
               step={0.05}
@@ -82,9 +82,9 @@ export function ZCalibrationDialog({
             />
             <NumberField
               id="zc-hold"
-              label={t("Lama ditahan")}
+              label={t("Hold time")}
               value={holdMinutes}
-              suffix={t("mnt")}
+              suffix={t("min")}
               digits={0}
               step={1}
               min={Z_CALIBRATION_LIMITS.holdMinutes.min}
@@ -113,34 +113,34 @@ export function ZCalibrationDialog({
             />
           </div>
           <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
-            {t("Z pena turun saat ini di Machine: {z} mm.", {
+            {t("Current pen down Z in Machine: {z} mm.", {
               z: machine.penDownZ,
             })}
           </p>
           <ol className="list-decimal space-y-1 pl-5 text-xs leading-relaxed text-[var(--editor-muted)]">
-            <li>{t("Letakkan kertas di bed sebelum mulai. Tidak ada jeda; printer langsung homing.")}</li>
-            <li>{t("Print file ini dari Bambu Studio atau Print langsung (LAN).")}</li>
+            <li>{t("Put paper on the bed before starting. There is no pause; the printer homes right away.")}</li>
+            <li>{t("Print this file from Bambu Studio or Direct print (LAN).")}</li>
             <li>
               {t(
-                "Pena turun ke Z di atas dan berhenti. Lihat apakah ujungnya baru menyentuh kertas.",
+                "The pen lowers to the Z above and stops. Check whether the tip just touches the paper.",
               )}
             </li>
             <li>
               {t(
-                "Ubah Z pena turun di Machine sampai garis tipis tercetak tanpa menekan kertas, lalu batalkan print untuk mengakhiri.",
+                "Adjust pen down Z in Machine until a thin line is drawn without pressing the paper, then cancel the print to finish.",
               )}
             </li>
           </ol>
         </div>
         <div className="flex justify-end gap-2 border-t border-[var(--editor-line)] px-4 py-3">
-          <ActionButton onClick={onClose}>{t("Batal")}</ActionButton>
+          <ActionButton onClick={onClose}>{t("Cancel")}</ActionButton>
           <ActionButton
             tone="primary"
             disabled={busy}
             onClick={() => onGenerate({ x, y, z, holdMinutes })}
           >
             <Download className="size-3.5" />
-            {t("Unduh .gcode.3mf")}
+            {t("Download .gcode.3mf")}
           </ActionButton>
         </div>
       </div>

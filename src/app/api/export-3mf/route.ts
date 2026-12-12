@@ -20,38 +20,38 @@ export async function POST(req: Request) {
   const site = req.headers.get("sec-fetch-site");
   if (site && site !== "same-origin" && site !== "none") {
     return NextResponse.json(
-      { error: "Permintaan lintas situs ditolak." },
+      { error: "Cross-site request rejected." },
       { status: 403 },
     );
   }
 
   if (rateLimited()) {
     return NextResponse.json(
-      { error: "Terlalu banyak permintaan. Coba lagi sebentar." },
+      { error: "Too many requests. Try again in a moment." },
       { status: 429 },
     );
   }
 
   const declared = Number(req.headers.get("content-length") ?? 0);
   if (declared > MAX_GCODE_BYTES * 1.1) {
-    return NextResponse.json({ error: "G-code terlalu besar." }, { status: 413 });
+    return NextResponse.json({ error: "G-code is too large." }, { status: 413 });
   }
 
   let body: { gcode?: unknown; bedSize?: unknown };
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Body bukan JSON valid." }, { status: 400 });
+    return NextResponse.json({ error: "Request body is not valid JSON." }, { status: 400 });
   }
 
   if (typeof body.gcode !== "string" || !body.gcode.includes("EXECUTABLE_BLOCK_START")) {
     return NextResponse.json(
-      { error: "G-code tidak valid. Buat G-code dari app ini dulu." },
+      { error: "Invalid G-code. Generate G-code from this app first." },
       { status: 400 },
     );
   }
   if (Buffer.byteLength(body.gcode, "utf8") > MAX_GCODE_BYTES) {
-    return NextResponse.json({ error: "G-code terlalu besar." }, { status: 413 });
+    return NextResponse.json({ error: "G-code is too large." }, { status: 413 });
   }
 
   const bedSize =

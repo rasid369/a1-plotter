@@ -17,19 +17,19 @@ function qrTool(): GeneratorTool {
     group: "pattern",
     label: "QR Code",
     params: [
-      { id: "text", label: "Isi", type: "text", default: "https://example.com", multiline: true },
-      { id: "ecc", label: "Koreksi galat", type: "select", default: "M", options: [
-        { value: "L", label: "Rendah (L)" },
-        { value: "M", label: "Sedang (M)" },
-        { value: "Q", label: "Tinggi (Q)" },
-        { value: "H", label: "Sangat tinggi (H)" },
+      { id: "text", label: "Content", type: "text", default: "https://example.com", multiline: true },
+      { id: "ecc", label: "Error correction", type: "select", default: "M", options: [
+        { value: "L", label: "Low (L)" },
+        { value: "M", label: "Medium (M)" },
+        { value: "Q", label: "High (Q)" },
+        { value: "H", label: "Very high (H)" },
       ] },
-      { id: "style", label: "Gaya modul", type: "select", default: "fill", options: [
-        { value: "fill", label: "Isi garis" },
-        { value: "outline", label: "Garis tepi" },
-        { value: "dots", label: "Titik" },
+      { id: "style", label: "Module style", type: "select", default: "fill", options: [
+        { value: "fill", label: "Line fill" },
+        { value: "outline", label: "Outline" },
+        { value: "dots", label: "Point" },
       ] },
-      { id: "density", label: "Kerapatan isi", type: "number", default: 4, min: 2, max: 10, step: 1 },
+      { id: "density", label: "Fill density", type: "number", default: 4, min: 2, max: 10, step: 1 },
     ],
     run: (p) => {
       const text = str(p, "text") || " ";
@@ -74,15 +74,15 @@ const patternMaker: GeneratorTool = {
   group: "pattern",
   label: "Pattern Maker",
   params: [
-    { id: "kind", label: "Pola", type: "select", default: "truchet", options: [
-      { value: "truchet", label: "Truchet (busur)" },
-      { value: "hex", label: "Heksagon" },
-      { value: "brick", label: "Bata" },
-      { value: "weave", label: "Anyaman" },
-      { value: "triangle", label: "Segitiga" },
+    { id: "kind", label: "Pattern", type: "select", default: "truchet", options: [
+      { value: "truchet", label: "Truchet (arcs)" },
+      { value: "hex", label: "Hexagon" },
+      { value: "brick", label: "Brick" },
+      { value: "weave", label: "Weave" },
+      { value: "triangle", label: "Triangle" },
     ] },
-    { id: "cols", label: "Kolom", type: "number", default: 12, min: 2, max: 60, step: 1 },
-    { id: "rows", label: "Baris", type: "number", default: 12, min: 2, max: 60, step: 1 },
+    { id: "cols", label: "Columns", type: "number", default: 12, min: 2, max: 60, step: 1 },
+    { id: "rows", label: "Rows", type: "number", default: 12, min: 2, max: 60, step: 1 },
     seedParam(),
   ],
   run: (p, ctx) => {
@@ -195,18 +195,18 @@ const surfaceGrid: GeneratorTool = {
   group: "pattern",
   label: "Surface Grid",
   params: [
-    { id: "fn", label: "Permukaan", type: "select", default: "ripple", options: [
-      { value: "ripple", label: "Riak" },
-      { value: "waves", label: "Gelombang" },
-      { value: "saddle", label: "Pelana" },
+    { id: "fn", label: "Surface", type: "select", default: "ripple", options: [
+      { value: "ripple", label: "Ripple" },
+      { value: "waves", label: "Waves" },
+      { value: "saddle", label: "Saddle" },
       { value: "noise", label: "Noise" },
     ] },
-    { id: "lines", label: "Jumlah garis", type: "number", default: 40, min: 8, max: 120, step: 1 },
-    { id: "height", label: "Tinggi", type: "number", default: 0.8, min: 0.1, max: 3, step: 0.05, digits: 2 },
-    { id: "freq", label: "Frekuensi", type: "number", default: 1, min: 0.2, max: 4, step: 0.1, digits: 1 },
-    { id: "tilt", label: "Kemiringan pandang", type: "number", default: 45, min: 10, max: 80, step: 1, suffix: "deg" },
-    { id: "yaw", label: "Putaran", type: "number", default: 0, min: -90, max: 90, step: 1, suffix: "deg" },
-    { id: "columns", label: "Garis kolom", type: "toggle", default: true },
+    { id: "lines", label: "Number of lines", type: "number", default: 40, min: 8, max: 120, step: 1 },
+    { id: "height", label: "Height", type: "number", default: 0.8, min: 0.1, max: 3, step: 0.05, digits: 2 },
+    { id: "freq", label: "Frequency", type: "number", default: 1, min: 0.2, max: 4, step: 0.1, digits: 1 },
+    { id: "tilt", label: "View tilt", type: "number", default: 45, min: 10, max: 80, step: 1, suffix: "deg" },
+    { id: "yaw", label: "Turns", type: "number", default: 0, min: -90, max: 90, step: 1, suffix: "deg" },
+    { id: "columns", label: "Column lines", type: "toggle", default: true },
     seedParam(),
   ],
   run: (p, ctx) => {
@@ -305,13 +305,13 @@ const terrain: GeneratorTool = {
   group: "pattern",
   label: "Terrain",
   params: [
-    { id: "mode", label: "Gaya", type: "select", default: "ridges", options: [
-      { value: "ridges", label: "Garis punggung" },
-      { value: "contour", label: "Kontur" },
+    { id: "mode", label: "Style", type: "select", default: "ridges", options: [
+      { value: "ridges", label: "Ridge lines" },
+      { value: "contour", label: "Contour" },
     ] },
-    { id: "lines", label: "Jumlah garis/level", type: "number", default: 36, min: 6, max: 120, step: 1 },
-    { id: "scale", label: "Skala noise", type: "number", default: 1.4, min: 0.3, max: 6, step: 0.1, digits: 1 },
-    { id: "height", label: "Tinggi (punggung)", type: "number", default: 0.9, min: 0.1, max: 3, step: 0.05, digits: 2 },
+    { id: "lines", label: "Line/level count", type: "number", default: 36, min: 6, max: 120, step: 1 },
+    { id: "scale", label: "Noise scale", type: "number", default: 1.4, min: 0.3, max: 6, step: 0.1, digits: 1 },
+    { id: "height", label: "Height (ridges)", type: "number", default: 0.9, min: 0.1, max: 3, step: 0.05, digits: 2 },
     seedParam(),
   ],
   run: (p, ctx) => {
@@ -427,16 +427,16 @@ const recursion: GeneratorTool = {
   group: "pattern",
   label: "Recursion (L-system)",
   params: [
-    { id: "preset", label: "Bentuk", type: "select", default: "tree", options: [
-      { value: "tree", label: "Pohon" },
-      { value: "plant", label: "Tanaman" },
-      { value: "koch", label: "Kepingan Koch" },
-      { value: "sierpinski", label: "Segitiga Sierpinski" },
-      { value: "hilbert", label: "Kurva Hilbert" },
-      { value: "dragon", label: "Kurva naga" },
+    { id: "preset", label: "Shape", type: "select", default: "tree", options: [
+      { value: "tree", label: "Tree" },
+      { value: "plant", label: "Plant" },
+      { value: "koch", label: "Koch snowflake" },
+      { value: "sierpinski", label: "Sierpinski triangle" },
+      { value: "hilbert", label: "Hilbert curve" },
+      { value: "dragon", label: "Dragon curve" },
     ] },
-    { id: "iter", label: "Iterasi", type: "number", default: 5, min: 1, max: 14, step: 1 },
-    { id: "angle", label: "Sudut tambahan", type: "number", default: 0, min: -20, max: 20, step: 1, suffix: "deg" },
+    { id: "iter", label: "Iterations", type: "number", default: 5, min: 1, max: 14, step: 1 },
+    { id: "angle", label: "Extra angle", type: "number", default: 0, min: -20, max: 20, step: 1, suffix: "deg" },
   ],
   run: (p) => {
     const sys = L_SYSTEMS[str(p, "preset")] ?? L_SYSTEMS.tree;

@@ -73,6 +73,6 @@ export function generateZCalibrationGcode(
 
   const marker = "\n; FEATURE: Custom\n; MACHINE_END_GCODE_START";
   const at = base.indexOf(marker);
-  if (at < 0) throw new Error("Penanda G-code akhir tidak ditemukan.");
+  if (at < 0) throw new Error("The end G-code marker was not found.");
   return base.slice(0, at) + "\n" + block + base.slice(at);
 }

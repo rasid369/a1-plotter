@@ -5,6 +5,7 @@ import {
   Eraser,
   FileArchive,
   FolderOpen,
+  Languages,
   Library,
   Printer,
   PanelRight,
@@ -14,7 +15,7 @@ import {
   Save,
   Undo2,
 } from "lucide-react";
-import { setLang, useLang, useT } from "@/lib/i18n";
+import { LOCALES, setLang, useLang, useT } from "@/lib/i18n";
 import { GITHUB_URL } from "@/lib/links";
 import { cn } from "@/lib/utils";
 import { GithubIcon } from "./brand-icons";
@@ -109,53 +110,47 @@ export function TopBar({
         </span>
       </div>
       <input
-        aria-label={t("Nama proyek")}
+        aria-label={t("Project name")}
         value={name}
         onChange={(e) => onRename(e.target.value)}
         className="h-8 min-w-0 max-w-56 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-sm outline-none hover:border-[var(--editor-line-strong)] focus:border-[var(--editor-accent)]"
       />
       <div className="flex items-center">
-        <Btn label={t("Urungkan (Ctrl+Z)")} onClick={onUndo} disabled={!canUndo}>
+        <Btn label={t("Undo (Ctrl+Z)")} onClick={onUndo} disabled={!canUndo}>
           <Undo2 className="size-4" />
         </Btn>
-        <Btn label={t("Ulangi (Ctrl+Shift+Z)")} onClick={onRedo} disabled={!canRedo}>
+        <Btn label={t("Redo (Ctrl+Shift+Z)")} onClick={onRedo} disabled={!canRedo}>
           <Redo2 className="size-4" />
         </Btn>
       </div>
       <div className="ml-auto flex items-center gap-1">
-        <div
-          role="group"
-          aria-label={t("Bahasa")}
-          className="mr-1 inline-flex h-8 items-center rounded-lg border border-[var(--editor-line-strong)] p-0.5 text-[11px] font-semibold"
+        <label
+          title={t("Language")}
+          className="relative mr-1 inline-flex h-8 items-center rounded-lg text-[var(--editor-muted)] transition-colors focus-within:text-[var(--editor-text)] hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)]"
         >
-          {(["id", "en"] as const).map((code) => (
-            <button
-              key={code}
-              type="button"
-              lang={code}
-              aria-pressed={lang === code}
-              title={code === "id" ? "Bahasa Indonesia" : "English"}
-              onClick={() => setLang(code)}
-              className={cn(
-                "h-6 rounded-md px-2 transition-colors",
-                lang === code
-                  ? "bg-[var(--editor-accent)] text-[#04201c]"
-                  : "text-[var(--editor-muted)] hover:text-[var(--editor-text)]",
-              )}
-            >
-              {code.toUpperCase()}
-            </button>
-          ))}
-        </div>
+          <Languages className="pointer-events-none absolute left-2 size-4" aria-hidden />
+          <select
+            aria-label={t("Language")}
+            value={lang}
+            onChange={(e) => setLang(e.target.value)}
+            className="h-8 cursor-pointer appearance-none rounded-lg border border-[var(--editor-line-strong)] bg-transparent py-0 pl-8 pr-2 text-xs font-medium text-inherit outline-none focus-visible:border-[var(--editor-accent)]"
+          >
+            {LOCALES.map((l) => (
+              <option key={l.code} value={l.code} lang={l.code} className="bg-[var(--editor-panel)] text-[var(--editor-text)]">
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <Btn
-          label={t("Reset pengaturan ke default")}
+          label={t("Reset settings to default")}
           onClick={onResetSettings}
           className="hidden sm:inline-flex"
         >
           <RotateCcw className="size-4" />
         </Btn>
         <Btn
-          label={t("Kosongkan proyek")}
+          label={t("Clear project")}
           onClick={onResetProject}
           className="hidden sm:inline-flex"
         >
@@ -171,28 +166,28 @@ export function TopBar({
         >
           <GithubIcon className="size-4" />
         </a>
-        <Btn label={t("Pustaka proyek")} onClick={onOpenLibrary}>
+        <Btn label={t("Project library")} onClick={onOpenLibrary}>
           <Library className="size-4" />
-          <span className="hidden xl:inline">{t("Pustaka")}</span>
+          <span className="hidden xl:inline">{t("Library")}</span>
         </Btn>
         <Btn
-          label={t("Buka proyek (.json)")}
+          label={t("Open project (.json)")}
           onClick={onOpenProject}
           className="hidden sm:inline-flex"
         >
           <FolderOpen className="size-4" />
-          <span className="hidden xl:inline">{t("Buka")}</span>
+          <span className="hidden xl:inline">{t("Open")}</span>
         </Btn>
         <Btn
-          label={t("Simpan proyek (.json)")}
+          label={t("Save project (.json)")}
           onClick={onSaveProject}
           className="hidden sm:inline-flex"
         >
           <Save className="size-4" />
-          <span className="hidden xl:inline">{t("Simpan")}</span>
+          <span className="hidden xl:inline">{t("Save")}</span>
         </Btn>
         <Btn
-          label={t("Tampilkan / sembunyikan panel")}
+          label={t("Show / hide panel")}
           onClick={onTogglePanel}
           className={cn(
             "lg:hidden",
@@ -202,7 +197,7 @@ export function TopBar({
           <PanelRight className="size-4" />
         </Btn>
         <Btn
-          label={t("Unduh G-code")}
+          label={t("Download G-code")}
           onClick={onDownloadGcode}
           disabled={!canExport}
         >
@@ -210,20 +205,20 @@ export function TopBar({
           <span className="hidden md:inline">G-code</span>
         </Btn>
         {lanPrintEnabled && (
-          <Btn label={t("Print langsung (LAN)")} onClick={onLanPrint}>
+          <Btn label={t("Direct print (LAN)")} onClick={onLanPrint}>
             <Printer className="size-4" />
             <span className="hidden md:inline">LAN</span>
           </Btn>
         )}
         <Btn
-          label={t("Unduh .gcode.3mf untuk Bambu Studio")}
+          label={t("Download .gcode.3mf for Bambu Studio")}
           onClick={onDownload3mf}
           disabled={!canExport || exporting3mf}
           primary
         >
           <FileArchive className="size-4" />
           <span className="hidden md:inline">
-            {exporting3mf ? t("Membuat...") : ".gcode.3mf"}
+            {exporting3mf ? t("Building...") : ".gcode.3mf"}
           </span>
         </Btn>
       </div>

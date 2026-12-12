@@ -82,10 +82,10 @@ export function applyJobExtras(
           out.push(`G1 Z${fmt(machine.penUpZ + 6)} F${zF}`);
           out.push("G1 X35 Y35 F6000");
           out.push("M400");
-          out.push(`M117 Ganti pena: ${pen.name}`);
+          out.push(`M117 Change pen: ${pen.name}`);
           out.push("M400 U1");
         } else {
-          out.push(`; PEN CHANGE (dilewati pada dry run): ${pen.name}`);
+          out.push(`; PEN CHANGE (skipped in dry run): ${pen.name}`);
         }
         currentGroup = gi;
       }
@@ -133,7 +133,7 @@ export function applyJobExtras(
     out.splice(
       at >= 0 ? at + 1 : 0,
       0,
-      `; DYNAMIC HOP: jarak < ${fmt(hop.threshold)} mm angkat ke Z${fmt(nearZ)} (${nearHops}x), selain itu Z${fmt(farZ)} (${farHops}x)`,
+      `; DYNAMIC HOP: distance < ${fmt(hop.threshold)} mm lifts to Z${fmt(nearZ)} (${nearHops}x), otherwise Z${fmt(farZ)} (${farHops}x)`,
     );
   }
   if (extras.dryRun) {
@@ -141,7 +141,7 @@ export function applyJobExtras(
     out.splice(
       at >= 0 ? at + 1 : 0,
       0,
-      "; DRY RUN: pena tidak turun, hanya uji gerak",
+      "; DRY RUN: the pen never lowers, motion test only",
     );
   }
   return out.join("\n");

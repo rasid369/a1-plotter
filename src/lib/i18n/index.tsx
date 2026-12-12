@@ -2,24 +2,26 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { useSyncExternalStore } from "react";
-import { EN } from "./en";
+import { DEFAULT_LOCALE, LOCALES, findLocale } from "./locales";
+import { DESCRIPTION } from "./meta";
 
-export type Lang = "id" | "en";
+/** A language code from the locale registry, for example "en" or "id". */
+export type Lang = string;
 export type Params = Record<string, string | number>;
 
 const STORAGE_KEY = "a1plot.lang";
 const listeners = new Set<() => void>();
-let current: Lang = "en";
+let current: Lang = DEFAULT_LOCALE;
 let resolved = false;
 
 function detect(): Lang {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === "id" || saved === "en") return saved;
+    if (findLocale(saved)) return saved as Lang;
   } catch {
     /* storage unavailable */
   }
-  return "en";
+  return DEFAULT_LOCALE;
 }
 
 function resolve(): Lang {
@@ -35,6 +37,7 @@ export function getLang(): Lang {
 }
 
 export function setLang(lang: Lang): void {
+  if (!findLocale(lang)) return;
   current = lang;
   resolved = true;
   try {
@@ -56,31 +59,34 @@ function fill(text: string, params?: Params): string {
 }
 
 /**
- * Translates an Indonesian source string. Indonesian is the key and the default text;
- * English comes from the dictionary and falls back to the source when missing.
+ * Looks `text` up in the translations of `lang`. The text itself is the English source,
+ * so a language without an entry for it (and English) shows the source unchanged.
+ */
+function translate(lang: Lang, text: string): string {
+  return findLocale(lang)?.messages[text] ?? text;
+}
+
+/**
+ * Translates an English source string for the current language.
  * Safe outside React: it reads the current language at call time.
  */
 export function tr(text: string, params?: Params): string {
-  const out = resolve() === "en" ? (EN[text] ?? text) : text;
-  return fill(out, params);
+  return fill(translate(resolve(), text), params);
 }
 
 export type TFn = (text: string, params?: Params) => string;
 
-const LangContext = createContext<Lang>("en");
+const LangContext = createContext<Lang>(DEFAULT_LOCALE);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const lang = useSyncExternalStore(subscribe, getLang, () => "en" as Lang);
+  const lang = useSyncExternalStore(subscribe, getLang, () => DEFAULT_LOCALE);
   useEffect(() => {
     document.documentElement.lang = lang;
     const meta = document.querySelector('meta[name="description"]');
-    meta?.setAttribute("content", tr(DESCRIPTION));
+    meta?.setAttribute("content", translate(lang, DESCRIPTION));
   }, [lang]);
   return <LangContext.Provider value={lang}>{children}</LangContext.Provider>;
 }
-
-export const DESCRIPTION =
-  "Editor pen plotter untuk Bambu Lab A1: susun SVG, STL, teks, gambar dan coretan di bed, simulasikan jalur pena, lalu ekspor G-code atau .gcode.3mf.";
 
 export function useLang(): Lang {
   return useContext(LangContext);
@@ -89,12 +95,8 @@ export function useLang(): Lang {
 /** Translation function that changes identity when the language changes. */
 export function useT(): TFn {
   const lang = useContext(LangContext);
-  const t = useCallback<TFn>(
-    (text, params) => {
-      const out = lang === "en" ? (EN[text] ?? text) : text;
-      return fill(out, params);
-    },
-    [lang],
-  );
+  const t = useCallback<TFn>((text, params) => fill(translate(lang, text), params), [lang]);
   return useMemo(() => t, [t]);
 }
+
+export { LOCALES };

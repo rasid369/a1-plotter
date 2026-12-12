@@ -393,13 +393,13 @@ export function PenLiftWarning({ noPause }: { noPause?: boolean }) {
     >
       <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
       <p>
-        <span className="font-semibold">{t("Angkat dulu pena.")}</span>{" "}
+        <span className="font-semibold">{t("Lift the pen first.")}</span>{" "}
         {noPause
           ? t(
-              "Printer akan kalibrasi bed 1 titik saat homing, jadi ujung pena tidak boleh menyentuh bed.",
+              "The printer does a 1-point bed calibration while homing, so the pen tip must not touch the bed.",
             )
           : t(
-              "Printer akan kalibrasi bed 1 titik saat homing, jadi ujung pena tidak boleh menyentuh bed. Pasang pena saat printer jeda.",
+              "The printer does a 1-point bed calibration while homing, so the pen tip must not touch the bed. Mount the pen when the printer pauses.",
             )}
       </p>
     </div>

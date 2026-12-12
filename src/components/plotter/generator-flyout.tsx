@@ -16,6 +16,7 @@ import { randomSeed } from "@/lib/plotter/rng";
 import { ActionButton, NumberField, SelectField } from "./editor-ui";
 import type { GenerateRunOptions } from "./generate-types";
 import { ParamForm } from "./param-form";
+import { RailFlyout } from "./rail-flyout";
 
 type RunFn = (tool: GeneratorTool, values: ParamValues, opts: GenerateRunOptions) => Promise<void>;
 
@@ -31,10 +32,12 @@ function initialValues(tool: GeneratorTool): ParamValues {
  */
 export default function GeneratorHost({
   open,
+  getAnchor,
   hasImage,
   onGenerate,
 }: {
   open: GeneratorCategoryId | null;
+  getAnchor: (id: GeneratorCategoryId) => HTMLElement | null;
   hasImage: boolean;
   onGenerate: RunFn;
 }) {
@@ -75,17 +78,18 @@ export default function GeneratorHost({
   };
 
   return (
-    <div
+    <RailFlyout
       role="dialog"
       aria-label={t(category.label)}
-      className="editor-scroll absolute bottom-[calc(100%+8px)] left-0 z-30 max-h-[70vh] w-[min(20rem,92vw)] space-y-3 overflow-y-auto rounded-xl border border-[var(--editor-line-strong)] bg-[var(--editor-panel-2)] p-2.5 shadow-2xl shadow-black/50 md:bottom-auto md:left-[calc(100%+8px)] md:top-0 md:max-h-[calc(100dvh-6rem)]"
+      getAnchor={() => getAnchor(category.id)}
+      className="w-[min(20rem,92vw)] space-y-3 p-2.5"
     >
       <p className="text-[11px] uppercase tracking-wider text-[var(--editor-muted)]">
         {t(category.label)}
       </p>
       <SelectField
         id={`gen-tool-${category.id}`}
-        label={t("Alat")}
+        label={t("Tools")}
         value={tool.id}
         options={category.tools.map((x) => ({ value: x.id, label: t(x.label) }))}
         onChange={(id) => setToolIds((s) => ({ ...s, [category.id]: id }))}
@@ -93,7 +97,7 @@ export default function GeneratorHost({
       {tool.autoScale !== false && (
         <NumberField
           id="gen-size"
-          label={t("Ukuran sisi terpanjang")}
+          label={t("Longest side")}
           value={size}
           suffix="mm"
           min={5}
@@ -111,7 +115,7 @@ export default function GeneratorHost({
       />
       {needsImage && !hasImage && (
         <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
-          {t("Pilih objek gambar (hasil unggah PNG/JPG) di kanvas terlebih dahulu.")}
+          {t("Select an image object (an uploaded PNG/JPG) on the canvas first.")}
         </p>
       )}
       <div className="flex gap-2">
@@ -124,10 +128,10 @@ export default function GeneratorHost({
           {busy ? (
             <>
               <LoaderCircle className="size-3.5 animate-spin" />
-              {t("Membuat...")} {Math.round((progress ?? 0) * 100)}%
+              {t("Building...")} {Math.round((progress ?? 0) * 100)}%
             </>
           ) : (
-            t("Tambah ke bed")
+            t("Add to bed")
           )}
         </ActionButton>
         {busy && (
@@ -136,10 +140,10 @@ export default function GeneratorHost({
               cancelRef.current = true;
             }}
           >
-            {t("Batal")}
+            {t("Cancel")}
           </ActionButton>
         )}
       </div>
-    </div>
+    </RailFlyout>
   );
 }

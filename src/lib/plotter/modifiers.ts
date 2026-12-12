@@ -555,11 +555,11 @@ export type ModifierKind =
   | "ripple";
 
 export const MODIFIER_LABELS: Record<ModifierKind, string> = {
-  linear: "Array linear",
-  radial: "Array radial",
-  spiral: "Array spiral",
-  mirror: "Array cermin",
-  dashes: "Garis putus",
+  linear: "Linear array",
+  radial: "Radial array",
+  spiral: "Spiral array",
+  mirror: "Mirror array",
+  dashes: "Dashes",
   bow: "Bow",
   bulge: "Bulge",
   swirl: "Swirl",

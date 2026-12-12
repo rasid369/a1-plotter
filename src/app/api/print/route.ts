@@ -12,7 +12,7 @@ function lanPrintEnabled(): boolean {
 function refuseCrossSite(req: Request): NextResponse | null {
   const site = req.headers.get("sec-fetch-site");
   if (site && site !== "same-origin" && site !== "none") {
-    return NextResponse.json({ error: "Permintaan lintas situs ditolak." }, { status: 403 });
+    return NextResponse.json({ error: "Cross-site request rejected." }, { status: 403 });
   }
   return null;
 }
@@ -36,8 +36,8 @@ export async function GET() {
   return NextResponse.json({
     lanPrintEnabled: lanPrintEnabled(),
     message: lanPrintEnabled()
-      ? "Print LAN aktif (mode lokal)."
-      : "Print LAN dimatikan di build hosted/production. Unduh file, atau jalankan npm run dev di PC satu LAN dengan A1.",
+      ? "LAN print is enabled (local mode)."
+      : "LAN print is disabled in hosted/production builds. Download the file, or run npm run dev on a PC on the same LAN as the A1.",
   });
 }
 
@@ -60,7 +60,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         error:
-          "Print LAN tidak tersedia di app hosted. Unduh file, lalu jalankan npm run dev di komputer yang satu jaringan dengan A1 untuk mengirim print.",
+          "LAN print is not available in the hosted app. Download the file, then run npm run dev on a computer on the same network as the A1 to send the print.",
       },
       { status: 403 },
     );
@@ -70,7 +70,7 @@ export async function POST(req: Request) {
   try {
     body = (await req.json()) as Body;
   } catch {
-    return NextResponse.json({ error: "Body tidak valid." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
   const action = body.action ?? "send";
@@ -78,7 +78,7 @@ export async function POST(req: Request) {
     action === "send" ? sendLimited() : action === "status" ? statusLimited() : controlLimited();
   if (limited) {
     return NextResponse.json(
-      { error: "Terlalu banyak permintaan ke printer. Coba lagi sebentar." },
+      { error: "Too many printer requests. Try again in a moment." },
       { status: 429 },
     );
   }
@@ -90,7 +90,7 @@ export async function POST(req: Request) {
   };
   if (!conn.host || !conn.accessCode || !conn.serial) {
     return NextResponse.json(
-      { error: "IP, access code, dan serial printer wajib diisi." },
+      { error: "Printer IP, access code and serial are required." },
       { status: 400 },
     );
   }
@@ -104,16 +104,16 @@ export async function POST(req: Request) {
 
     if (action === "pause" || action === "resume" || action === "stop") {
       await bambu.sendControl(conn, action);
-      const label = { pause: "Dijeda", resume: "Dilanjutkan", stop: "Dibatalkan" }[action];
-      return NextResponse.json({ ok: true, message: `${label}: perintah terkirim ke printer.` });
+      const label = { pause: "Paused", resume: "Resumed", stop: "Cancelled" }[action];
+      return NextResponse.json({ ok: true, message: `${label}: command sent to the printer.` });
     }
 
     const gcode = body.gcode || "";
     if (!gcode.includes("G1")) {
-      return NextResponse.json({ error: "G-code kosong / tidak valid." }, { status: 400 });
+      return NextResponse.json({ error: "G-code is empty or invalid." }, { status: 400 });
     }
     if (gcode.length > 40_000_000) {
-      return NextResponse.json({ error: "G-code terlalu besar." }, { status: 400 });
+      return NextResponse.json({ error: "G-code is too large." }, { status: 400 });
     }
     const bedWidth = Number(body.bedWidth) > 0 ? Number(body.bedWidth) : 256;
     const remote = await bambu.sendJob(conn, {
@@ -127,14 +127,14 @@ export async function POST(req: Request) {
       ok: true,
       remote,
       message: startsPrint
-        ? `File ${remote} terkirim dan perintah print dikirim ke A1.`
-        : `File ${remote} tersimpan di penyimpanan printer. Pilih file itu di layar printer lalu tekan Print.`,
+        ? `File ${remote} uploaded and the print command was sent to the A1.`
+        : `File ${remote} saved to the printer storage. Select it on the printer screen and press Print.`,
     });
   } catch (err) {
     const message = (err instanceof Error ? err.message : String(err)).replace(/\.+$/, "");
     return NextResponse.json(
       {
-        error: `Gagal: ${message}. Pastikan app berjalan dengan npm run dev di PC satu LAN dengan A1 (Mode LAN aktif).`,
+        error: `Failed: ${message}. Make sure the app is running with npm run dev on a PC on the same LAN as the A1 (LAN mode enabled).`,
       },
       { status: 500 },
     );

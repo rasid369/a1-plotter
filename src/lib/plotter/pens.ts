@@ -16,7 +16,7 @@ export const PEN_COLORS = [
 export const DEFAULT_PEN_ID = "pen-1";
 
 export function defaultPens(): Pen[] {
-  return [{ id: DEFAULT_PEN_ID, name: "Pena 1", color: PEN_COLORS[0] }];
+  return [{ id: DEFAULT_PEN_ID, name: "Pen 1", color: PEN_COLORS[0] }];
 }
 
 export function getPens(doc: Pick<PlotDocument, "pens">): Pen[] {
@@ -27,7 +27,7 @@ export function newPen(existing: Pen[]): Pen {
   const n = existing.length + 1;
   return {
     id: `pen-${newId()}`,
-    name: `Pena ${n}`,
+    name: `Pen ${n}`,
     color: PEN_COLORS[existing.length % PEN_COLORS.length],
   };
 }

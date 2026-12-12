@@ -31,12 +31,12 @@ function getWorker(): Worker | null {
       if (!p) return;
       pending.delete(e.data.id);
       if (e.data.orders) p.resolve(e.data.orders);
-      else p.reject(new Error(tr(e.data.error ?? "Worker optimasi gagal.")));
+      else p.reject(new Error(tr(e.data.error ?? "Optimization worker failed.")));
     };
     worker.onerror = () => {
       workerFailed = true;
       worker = null;
-      for (const p of pending.values()) p.reject(new Error(tr("Worker optimasi gagal.")));
+      for (const p of pending.values()) p.reject(new Error(tr("Optimization worker failed.")));
       pending.clear();
     };
     return worker;

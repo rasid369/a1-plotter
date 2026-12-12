@@ -6,8 +6,8 @@ export const GENERATOR_CATEGORY_META: Array<{
   /** Indonesian source label; translated by the UI. */
   label: string;
 }> = [
-  { id: "curves", label: "Kurva matematis" },
-  { id: "structure", label: "Pola dan struktur" },
-  { id: "sheets", label: "Lembar dan template" },
-  { id: "generative", label: "Generatif" },
+  { id: "curves", label: "Math curves" },
+  { id: "structure", label: "Patterns and structures" },
+  { id: "sheets", label: "Sheets and templates" },
+  { id: "generative", label: "Generative" },
 ];
