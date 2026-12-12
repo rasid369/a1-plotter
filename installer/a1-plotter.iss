@@ -46,6 +46,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\.next\standalone\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "launch.vbs"; DestDir: "{app}"; Flags: ignoreversion
+Source: "tray.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "stop.vbs"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\public\favicon.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
