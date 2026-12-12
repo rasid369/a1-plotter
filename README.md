@@ -45,26 +45,11 @@ Only the Bambu Lab A1 (256 x 256 mm) is supported; there are no other printer pr
 
 </details>
 
-### Keyboard shortcuts
-
-| Key | Action |
-| --- | --- |
-| V / H | Select / pan |
-| T / P / S | Text / freehand pen / shape |
-| L / M | Polyline (Enter to finish, Esc to cancel) / measure distance |
-| Ctrl+Z, Ctrl+Shift+Z (Ctrl+Y) | Undo / redo |
-| Ctrl+D, Ctrl+A, Delete | Duplicate / select all / delete |
-| Ctrl+I, Ctrl+S | Import file / save project |
-| Arrows (Shift) | Nudge 0.1 mm (1 mm) |
-| Enter | Start / close simulation |
-| 0 | Fit the bed to the screen |
-| Esc | Back to Select / clear selection |
-
 ---
 
 ## How to Use
 
-### Option 1: Web App (GitHub Pages, easiest)
+### Option 1: Web App
 
 Best for designing anywhere and sending plots through Bambu Studio:
 
