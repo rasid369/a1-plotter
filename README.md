@@ -108,7 +108,7 @@ Tested with:
 | Bambu Studio | v2.9.2.62 |
 | Windows | Windows 11 26H2 |
 
-If you try one of the unverified paths, please [open an issue](https://github.com/rasid369/a1-plotter/issues) and tell us your firmware and Bambu Studio versions and whether it worked.
+If you test on a different firmware or OS setup, please [open an issue](https://github.com/rasid369/a1-plotter/issues) and tell us your firmware and Bambu Studio versions and whether it worked.
 
 ## Printer Setup: Nozzle Setting
 
