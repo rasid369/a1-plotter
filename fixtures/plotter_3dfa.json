@@ -1,0 +1,56 @@
+{
+    "brim_type": "no_brim",
+    "enable_prime_tower": "0",
+    "from": "User",
+    "inherits": "0.10mm Standard @BBL A1 0.2 nozzle",
+    "initial_layer_acceleration": [
+        "2500"
+    ],
+    "initial_layer_infill_speed": [
+        "400"
+    ],
+    "initial_layer_line_width": "0.12",
+    "initial_layer_speed": [
+        "400"
+    ],
+    "inner_wall_line_width": "0.15",
+    "inner_wall_speed": [
+        "400"
+    ],
+    "internal_solid_infill_line_width": "0.15",
+    "internal_solid_infill_speed": [
+        "0"
+    ],
+    "line_width": "0.12",
+    "min_bead_width": "25%",
+    "min_feature_size": "2%",
+    "name": "plotter",
+    "outer_wall_line_width": "0.12",
+    "outer_wall_speed": [
+        "400"
+    ],
+    "print_extruder_id": [
+        "1"
+    ],
+    "print_extruder_variant": [
+        "Direct Drive Standard"
+    ],
+    "print_settings_id": "plotter",
+    "slice_closing_radius": "0.002",
+    "sparse_infill_density": "100%",
+    "sparse_infill_line_width": "0.15",
+    "sparse_infill_pattern": "zig-zag",
+    "sparse_infill_speed": [
+        "400"
+    ],
+    "support_line_width": "0.15",
+    "top_surface_line_width": "0.15",
+    "top_surface_speed": [
+        "400"
+    ],
+    "travel_speed": [
+        "1000"
+    ],
+    "version": "2.9.0.89",
+    "wall_generator": "arachne"
+}

@@ -1,0 +1,38 @@
+{
+    "bed_custom_model": "C:/Program Files/Bambu Studio/resources/profiles/BBL/bbl-3dp-X1.stl",
+    "from": "User",
+    "inherits": "Bambu Lab A1 0.2 nozzle",
+    "machine_end_gcode": ";===== Bambu Lab A1 - Pen Plotter End G-code (Anti Coretan Akhir) =====\nM400 ; pastikan semua gerakan gambar berhenti total\nG91 ; koordinat relatif\nG1 Z20 F3000 ; angkat pena 20 mm tegak lurus dengan cepat agar pegas langsung lepas\nG90 ; koordinat absolut\n\nG1 X128 Y240 F6000 ; majukan bed ke depan agar kertas mudah diambil\nM104 S0 ; pastikan pemanas nozzle mati\nM140 S0 ; pastikan pemanas bed mati\nM106 S0 ; matikan kipas pendingin\nM106 P2 S0\nM400 ; pastikan gerakan parkir selesai sebelum motor dimatikan\nM84 ; matikan motor",
+    "machine_load_filament_time": "1",
+    "machine_max_jerk_x": [
+        "6",
+        "9"
+    ],
+    "machine_max_jerk_y": [
+        "6",
+        "9"
+    ],
+    "machine_start_gcode": ";===== Bambu Lab A1 - Pen Plotter Start G-code (Hanya Homing Z, Tanpa Bed Leveling) =====\nG392 S0 ; matikan deteksi filamen tersumbat\nM104 S0 ; pastikan pemanas nozzle mati (probing dingin, aman untuk kertas)\nM140 S0 ; pastikan pemanas bed mati\nM106 S0 ; matikan kipas\nM106 P2 S0\n\nG90 ; koordinat absolut\nM83 ; extruder relatif\n\n;===== Homing X, Y, dan Z Saja (1x Sentuh Tengah Bed) =====\nG28 ; kalibrasi titik nol X, Y, lalu sentuh tengah bed 1x untuk mencari Z0\nG29.2 S0 ; matikan kompensasi mesh bed leveling lama agar bidang datar murni\nG1 Z15 F3000 ; angkat Z setinggi 15 mm\n\n;===== Jeda Pasang Pena di Pojok Margin & Ketinggian Aman 15 mm =====\nG1 X35 Y35 F6000 ; geser ke pojok margin kiri depan\nM400 U1 ; jeda mesin: pasang pena di poop chute, lalu tekan Resume\n\n;===== Pertahankan Kalibrasi Tinggi Gambar (+0.5 mm) =====\nG92 Z9.9 ; setara persis dengan G92 Z-0.1 pada ketinggian Z15\nG1 Z5 F3000 ; turunkan ke posisi siap jalan (ujung pena masih melayang aman di atas kertas)",
+    "machine_unload_filament_time": "1",
+    "name": "Bambu Lab A1 Plotter",
+    "printer_extruder_id": [
+        "1"
+    ],
+    "printer_extruder_variant": [
+        "Direct Drive Standard"
+    ],
+    "printer_settings_id": "Bambu Lab A1 Plotter",
+    "retraction_length": [
+        "0.1"
+    ],
+    "version": "2.9.0.89",
+    "wipe": [
+        "0"
+    ],
+    "z_hop": [
+        "4"
+    ],
+    "z_hop_types": [
+        "Normal Lift"
+    ]
+}
