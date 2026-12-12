@@ -26,7 +26,6 @@ A browser-based generative pen plotter studio built specifically for the **Bambu
 * **Direct LAN printing (FTPS + MQTT):** send jobs straight to your A1 over local Wi-Fi without opening Bambu Studio (desktop app and local dev only).
 * **Export workflow dialogs:** after exporting, a short checklist tells you what to do next in Bambu Studio or on the printer.
 * **Reset and project library:** one-click reset to defaults (with confirmation), clear project (undoable), multi-project library in IndexedDB, undo/redo, autosave, and `.a1plot.json` project files.
-* **Multiple languages:** English (default) and Indonesian, chosen from a dropdown. Adding a language is one file, see [CONTRIBUTING.md](CONTRIBUTING.md#translations).
 
 <details>
 <summary>Full feature list</summary>
@@ -109,7 +108,7 @@ Tested with:
 | Bambu Studio | v2.9.2.62 |
 | Windows | Windows 11 26H2 |
 
-If you try one of the unverified paths, please [open an issue](https://github.com/rasid369/a1-plotter/issues) and tell us your firmware and Bambu Studio versions and whether it worked.
+If you test on a different firmware or OS setup, please [open an issue](https://github.com/rasid369/a1-plotter/issues) and tell us your firmware and Bambu Studio versions and whether it worked.
 
 ## Printer Setup: Nozzle Setting
 
@@ -150,9 +149,9 @@ Use **Z calibration** to hold the pen at a set height and see where its tip sits
 
 Tips:
 
-* Each pen can override the draw speed in the Project tab, for example a faster Stabilo and a slower Posca in the same job.
+* Each pen can override the draw speed in the Machine tab, for example a faster Stabilo and a slower Posca in the same job.
 * Default speeds follow the A1 Plotter Module profile: draw **100 mm/s**, travel **500 mm/s**, Z **30 mm/s**. The fields stop at the A1 firmware limits (X/Y 500 mm/s, Z 30 mm/s). Spring-loaded Stabilo-style pens can draw at 300 to 400 mm/s; Posca pens need 30 to 40 mm/s.
-* **Nozzle to pen offset.** The pen sits in front of the nozzle (default 32 mm, set globally in the Machine tab and optionally per pen in the Project tab). With the toggle on (Machine tab, default on) the canvas shows the pen position while the G-code and the Bambu Studio preview show the nozzle position, shifted +Y by that distance. The red hatched strip at the top of the canvas (the distance plus a 1 mm safety margin at the plate edge) cannot be reached by the pen.
+* **Nozzle to pen offset.** The pen sits in front of the nozzle (default 32 mm, set globally in the Machine tab and optionally per pen in the Machine tab). With the toggle on (Machine tab, default on) the canvas shows the pen position while the G-code and the Bambu Studio preview show the nozzle position, shifted +Y by that distance. The red hatched strip at the top of the canvas (the distance plus a 1 mm safety margin at the plate edge) cannot be reached by the pen.
 * **Pen up Z** only needs to clear the paper (default `5` mm). A larger value is slower.
 * For small differences between pens, set a per-pen **Z pressure** instead of changing the machine-wide **Pen down Z**.
 * Before a long print, run a **dry run** (pen stays up) to check the toolpath.
