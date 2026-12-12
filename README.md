@@ -26,7 +26,6 @@ A browser-based generative pen plotter studio built specifically for the **Bambu
 * **Direct LAN printing (FTPS + MQTT):** send jobs straight to your A1 over local Wi-Fi without opening Bambu Studio (desktop app and local dev only).
 * **Export workflow dialogs:** after exporting, a short checklist tells you what to do next in Bambu Studio or on the printer.
 * **Reset and project library:** one-click reset to defaults (with confirmation), clear project (undoable), multi-project library in IndexedDB, undo/redo, autosave, and `.a1plot.json` project files.
-* **Multiple languages:** English (default) and Indonesian, chosen from a dropdown. Adding a language is one file, see [CONTRIBUTING.md](CONTRIBUTING.md#translations).
 
 <details>
 <summary>Full feature list</summary>
