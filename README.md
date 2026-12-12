@@ -7,7 +7,7 @@
 A browser-based generative pen plotter studio built specifically for the **Bambu Lab A1**. Create vector, text, and algorithmic artwork, then export ready-to-print `.gcode.3mf` files for Bambu Studio, or print directly to your A1 over your local network using the standalone desktop executable.
 
 * 🌐 **Web App (No Install):** [https://a1-plotter.r45id.net/](https://a1-plotter.r45id.net/)
-* 💻 **Windows Desktop App (Direct LAN Print):** [Download the latest `.exe` from Releases](https://github.com/rasid369/a1-plotter/releases/latest)
+* 💻 **Windows Desktop App (Direct LAN Print):** [Download the latest installer (`.exe`) from Releases](https://github.com/rasid369/a1-plotter/releases/latest)
 * 🖨️ **Compatible 3D-Printable Pen Holder:** [A1 Plotter Module on MakerWorld](https://makerworld.com/en/models/2433877-a1-plotter-module) *(community model by `@TeQiller`)*
 
 Your machine profile follows your own Bambu Studio plotter settings (start/end G-code, pen Z up/down, draw/travel speeds).
@@ -62,11 +62,12 @@ Best for designing anywhere and sending plots through Bambu Studio:
 
 Browsers cannot open direct FTPS (port 990) and MQTT (port 8883) connections to devices on your local network, so Direct LAN Print needs a local bridge. No Node.js installation is needed:
 
-1. Download `a1-plotter-win-x64.exe` from the [Releases](https://github.com/rasid369/a1-plotter/releases/latest) page.
-2. Double-click the `.exe`. It starts a local server at `http://127.0.0.1:3467` and opens your browser.
-3. Prepare the printer as described in [Direct LAN Print: Printer Setup](#direct-lan-print-printer-setup).
-4. Click **LAN** in the top bar (next to **G-code**) to open the **Direct print (LAN)** dialog, and enter your printer's **IP address**, **access code**, and **serial number**.
-5. Choose **.gcode.3mf (send and print)** and click **Send and print**, or choose **Raw G-code (send only)** to only upload the file and start it yourself from the printer screen.
+1. Download `A1-Plotter-Setup-<version>.exe` from the [Releases](https://github.com/rasid369/a1-plotter/releases/latest) page. Optionally verify it against `SHA256SUMS.txt` (`Get-FileHash .\A1-Plotter-Setup-<version>.exe`).
+2. Run the installer and follow the wizard. It installs for your user account (no administrator rights needed) and adds **A1 Plotter** and **Stop A1 Plotter** to the Start Menu, with an optional Desktop shortcut.
+3. Start **A1 Plotter**. It runs a local server at `http://127.0.0.1:3467` in the background (no console window) and opens your browser. If it is already running, it only opens the browser. Use **Stop A1 Plotter** to shut the server down. Uninstall it from Windows Settings, Apps.
+4. Prepare the printer as described in [Direct LAN Print: Printer Setup](#direct-lan-print-printer-setup).
+5. Click **LAN** in the top bar (next to **G-code**) to open the **Direct print (LAN)** dialog, and enter your printer's **IP address**, **access code**, and **serial number**.
+6. Choose **.gcode.3mf (send and print)** and click **Send and print**, or choose **Raw G-code (send only)** to only upload the file and start it yourself from the printer screen.
 
 > **Windows SmartScreen:** the `.exe` is not code-signed, so Windows may warn you the first time. Choose *More info*, then *Run anyway* if you trust the release you downloaded.
 
