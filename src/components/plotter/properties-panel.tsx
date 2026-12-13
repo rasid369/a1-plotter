@@ -3,6 +3,7 @@
 import { AlignCenter, Copy, FlipHorizontal2, FlipVertical2, Maximize2, Trash2 } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { MAKERWORLD_URL } from "@/lib/links";
+import { clampPasses, MAX_PASSES } from "@/lib/plotter/passes";
 import { SHAPE_LABELS } from "@/lib/plotter/shapes";
 import { mergeTraceSettings } from "@/lib/plotter/trace";
 import { isAreaText, isLineText } from "@/lib/plotter/text-box";
@@ -33,8 +34,37 @@ type Props = {
   onFit: (id: string) => void;
   onDuplicate: (ids: string[]) => void;
   onRemove: (ids: string[]) => void;
+  onPasses: (ids: string[], passes: number) => void;
 };
 
+/** How many times the selected objects are drawn. Multiplies the pen and project repeats. */
+function PassesField({
+  selected,
+  onPasses,
+}: {
+  selected: PlotObject[];
+  onPasses: (ids: string[], passes: number) => void;
+}) {
+  const t = useT();
+  const values = new Set(selected.map((o) => clampPasses(o.passes)));
+  return (
+    <div>
+      <NumberField
+        id="p-passes"
+        label={t("Passes (repeat drawing)")}
+        value={values.size === 1 ? [...values][0] : 1}
+        step={1}
+        digits={0}
+        min={1}
+        max={MAX_PASSES}
+        onCommit={(v) => onPasses(selected.map((o) => o.id), clampPasses(v))}
+      />
+      <p className="mt-1 text-[11px] leading-relaxed text-[var(--editor-muted)]">
+        {t("Draws the object this many times, for a bolder line. Multiplied by the pen and project repeats.")}
+      </p>
+    </div>
+  );
+}
 export function PropertiesPanel({
   selected,
   lockRatio,
@@ -50,6 +80,7 @@ export function PropertiesPanel({
   onFit,
   onDuplicate,
   onRemove,
+  onPasses,
 }: Props) {
   const t = useT();
   if (selected.length === 0) {
@@ -102,6 +133,7 @@ export function PropertiesPanel({
   if (selected.length > 1) {
     return (
       <Section title={t("{n} objects selected", { n: selected.length })}>
+        <PassesField selected={selected} onPasses={onPasses} />
         <div className="flex flex-wrap gap-2">
           <ActionButton onClick={() => onCenter(selected.map((o) => o.id))}>
             <AlignCenter className="size-3.5" /> {t("Center on bed")}
@@ -207,6 +239,7 @@ export function PropertiesPanel({
             disabled={raw.height <= 1e-9 || (sizeFromText && !textFixedHeight)}
           />
         </div>
+        <PassesField selected={selected} onPasses={onPasses} />
         {sizeFromText ? (
           <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
             {areaText

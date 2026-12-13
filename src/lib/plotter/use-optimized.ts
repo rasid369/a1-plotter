@@ -8,7 +8,8 @@ import {
 } from "./optimize";
 import type { Pen, Polyline } from "./types";
 
-export type PenPaths = { pen: Pen; paths: Polyline[] };
+/** Paths of one pen. `passes` is carried through untouched for the repeat feature. */
+export type PenPaths = { pen: Pen; paths: Polyline[]; passes?: number };
 
 /** Jobs up to this many paths are ordered synchronously; larger ones go to a worker. */
 const SYNC_LIMIT = 4000;
@@ -65,7 +66,7 @@ export function useOptimizedGroups(
   enabled: boolean,
 ): { groups: PenPaths[]; original: PenPaths[]; busy: boolean } {
   const filtered = useMemo(
-    () => groups.map((g) => ({ pen: g.pen, paths: g.paths.filter((p) => p.length >= 2) })),
+    () => groups.map((g) => ({ ...g, paths: g.paths.filter((p) => p.length >= 2) })),
     [groups],
   );
   const total = useMemo(() => filtered.reduce((n, g) => n + g.paths.length, 0), [filtered]);
@@ -77,7 +78,7 @@ export function useOptimizedGroups(
         ? filtered.map((g) =>
             g.paths.length < 2
               ? g
-              : { pen: g.pen, paths: applyOrder(g.paths, nearestOrder(flattenPaths(g.paths))) },
+              : { ...g, paths: applyOrder(g.paths, nearestOrder(flattenPaths(g.paths))) },
           )
         : null,
     [enabled, useWorker, filtered],
@@ -96,7 +97,7 @@ export function useOptimizedGroups(
           setAsync({
             source: filtered,
             result: filtered.map((g, i) => ({
-              pen: g.pen,
+              ...g,
               paths: g.paths.length < 2 ? g.paths : applyOrder(g.paths, orders[i]),
             })),
           });

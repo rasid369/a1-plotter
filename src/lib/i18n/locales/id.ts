@@ -790,4 +790,13 @@ export const id: Record<string, string> = {
   "Normal": "Normal",
   "Preset": "Preset",
   "Trace: {name}": "Hasil trace: {name}",
-};
+  "Passes (repeat drawing)": "Pengulangan (passes)",
+  "Draws the object this many times, for a bolder line. Multiplied by the pen and project repeats.": "Menggambar objek sebanyak ini, agar garis lebih tebal. Dikalikan dengan pengulangan pena dan proyek.",
+  "Draws everything this pen owns this many times, for a thin or nearly empty pen.": "Menggambar semua milik pena ini sebanyak ini, untuk pena yang tipis atau hampir habis.",
+  "Repeat whole job": "Ulangi seluruh pekerjaan",
+  "Times to draw the whole job": "Berapa kali seluruh pekerjaan digambar",
+  "Pause before each repeat": "Jeda sebelum setiap pengulangan",
+  "The printer pauses before every repeat after the first, so you can put in fresh paper and press resume.": "Printer berhenti sebelum tiap pengulangan setelah yang pertama, agar Anda bisa memasang kertas baru lalu menekan lanjut.",
+  "Draws everything again right after the previous round, for a bolder line. Turn on the pause to print several copies on fresh paper.": "Menggambar ulang semuanya langsung setelah putaran sebelumnya, agar garis lebih tebal. Aktifkan jeda untuk mencetak beberapa salinan di kertas baru.",
+  "Most-drawn objects are plotted {n} times in total (object x pen x job repeats).": "Objek yang paling sering digambar diplot total {n} kali (objek x pena x pengulangan pekerjaan).",
+  "That is a lot of passes. The paper may wear through and the print will take a long time.": "Pengulangannya sangat banyak. Kertas bisa berlubang dan pencetakan akan sangat lama.",};

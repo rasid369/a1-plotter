@@ -149,6 +149,7 @@ export function EditorShell() {
       paper: undefined,
       pens: undefined,
       hop: undefined,
+      repeat: undefined,
     });
     setConfirmReset(null);
     showToast("info", t("Settings restored to default."));
@@ -226,7 +227,13 @@ export function EditorShell() {
         <ExportDialog
           state={exporter.exportDialog}
           bedLeveling={Boolean(machine.bedLeveling)}
-          penOrder={dryRun ? [] : orderedGroups.map((g) => g.pen)}
+          penOrder={
+            dryRun
+              ? []
+              : orderedGroups
+                  .map((g) => g.pen)
+                  .filter((pen, i, all) => all.findIndex((p) => p.id === pen.id) === i)
+          }
           onDownloadAgain={exporter.downloadAgain}
           onClose={exporter.closeExportDialog}
         />

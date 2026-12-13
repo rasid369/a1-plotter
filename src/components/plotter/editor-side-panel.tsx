@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { Dispatch, SetStateAction } from "react";
+import { maxTotalPasses } from "@/lib/plotter/passes";
 import { sharedCustomTip } from "@/lib/plotter/pens";
 import type {
   PlotDocument,
@@ -152,6 +153,7 @@ export function EditorSidePanel({
               onFit={edits.fitObject}
               onDuplicate={edits.duplicateIds}
               onRemove={edits.removeIds}
+              onPasses={edits.setPasses}
             />
             <OpsPanel
               selected={selected}
@@ -214,6 +216,9 @@ export function EditorSidePanel({
             estimateSeconds={simulation.sim.total}
             warning={job.jobWarning}
             notice={job.gapWarning}
+            repeat={doc.repeat}
+            onRepeat={(repeat) => patchDoc({ repeat })}
+            maxPasses={maxTotalPasses(doc.objects, pens, doc.repeat)}
             optimize={optimize}
             optimizeBusy={job.optimizeBusy}
             travelSaving={job.travelSaving}

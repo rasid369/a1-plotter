@@ -3,6 +3,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { A1_MAX_SPEED } from "@/lib/plotter/defaults";
+import { clampPasses, MAX_PASSES } from "@/lib/plotter/passes";
 import {
   DEFAULT_PAPER,
   PAPER_COLORS,
@@ -345,6 +346,20 @@ export function PensSection({
               >
                 {p.tipSize === undefined ? t("Set manually") : t("Default")}
               </ActionButton>
+            </div>
+            <div title={t("Draws everything this pen owns this many times, for a thin or nearly empty pen.")}>
+              <NumberField
+                id={`pen-passes-${p.id}`}
+                label={t("Passes (repeat drawing)")}
+                value={clampPasses(p.passes)}
+                step={1}
+                digits={0}
+                min={1}
+                max={MAX_PASSES}
+                onCommit={(v) =>
+                  setPen(p.id, { passes: clampPasses(v) > 1 ? clampPasses(v) : undefined })
+                }
+              />
             </div>
           </li>
         ))}

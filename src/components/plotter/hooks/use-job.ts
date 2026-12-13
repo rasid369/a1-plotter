@@ -4,11 +4,11 @@ import { useDeferredValue, useMemo } from "react";
 import { generatePlotterGcode } from "@/lib/plotter/gcode";
 import { applyJobExtras } from "@/lib/plotter/gcode-extras";
 import { levelingArea, withResolvedHoming } from "@/lib/plotter/homing";
+import { expandPasses, groupPathsByPasses } from "@/lib/plotter/passes";
 import { travelLength } from "@/lib/plotter/optimize";
 import {
   NOZZLE_EDGE_MARGIN,
   getPens,
-  groupPathsByPen,
   penOf,
   shiftGroupsToNozzle,
   unreachableHeight,
@@ -30,19 +30,23 @@ export function useJob({ doc, machine, optimize, dryRun }: Options) {
   const deferredObjects = useDeferredValue(doc.objects);
   const pens = useMemo(() => getPens(doc), [doc]);
   const penGroups = useMemo(
-    () => groupPathsByPen(deferredObjects, pens),
+    () => groupPathsByPasses(deferredObjects, pens),
     [deferredObjects, pens],
   );
   const optimized = useOptimizedGroups(penGroups, optimize);
-  const orderedGroups = optimized.groups;
-  const { busy: optimizeBusy, original: originalGroups } = optimized;
+  const { busy: optimizeBusy, original: originalGroups, groups: orderedBuckets } = optimized;
+  /** What the plotter draws, in order, with every repeat spelled out. */
+  const orderedGroups = useMemo(
+    () => expandPasses(orderedBuckets, doc.repeat),
+    [orderedBuckets, doc.repeat],
+  );
 
   const travelSaving = useMemo(() => {
     if (!optimize || optimizeBusy) return null;
-    const sum = (gs: typeof orderedGroups) =>
+    const sum = (gs: typeof orderedBuckets) =>
       gs.reduce((n, g) => n + travelLength(g.paths), 0);
-    return { before: sum(originalGroups), after: sum(orderedGroups) };
-  }, [optimize, optimizeBusy, originalGroups, orderedGroups]);
+    return { before: sum(originalGroups), after: sum(orderedBuckets) };
+  }, [optimize, optimizeBusy, originalGroups, orderedBuckets]);
 
   const jobPaths = useMemo(
     () => orderedGroups.flatMap((g) => g.paths),
@@ -95,6 +99,7 @@ export function useJob({ doc, machine, optimize, dryRun }: Options) {
         groups: orderedGroups.map((g) => ({
           pen: g.pen,
           pathCount: g.paths.length,
+          pauseBefore: g.pauseBefore,
         })),
         dryRun,
         hop: doc.hop,

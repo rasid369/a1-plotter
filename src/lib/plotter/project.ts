@@ -1,6 +1,7 @@
 import { tr } from "@/lib/i18n";
 import { embedUserFonts, type EmbeddedFonts } from "./fonts";
 import { DEFAULT_MACHINE, stripMachineComments } from "./machine-defaults";
+import { clampPasses } from "./passes";
 import type { PlotDocument, PlotObject, PlotterMachineSettings } from "./types";
 
 const STORAGE_KEY = "a1plot.project.v1";
@@ -97,6 +98,9 @@ export function parseProject(text: string): {
       ...(Array.isArray(doc.pens) && doc.pens.length ? { pens: doc.pens as PlotDocument["pens"] } : {}),
       ...(isObject(doc.hop) && typeof doc.hop.enabled === "boolean"
         ? { hop: doc.hop as PlotDocument["hop"] }
+        : {}),
+      ...(isObject(doc.repeat)
+        ? { repeat: { count: clampPasses(doc.repeat.count), pause: doc.repeat.pause === true } }
         : {}),
     },
     machine,

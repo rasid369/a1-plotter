@@ -22,6 +22,7 @@ A browser-based generative pen plotter studio built specifically for the **Bambu
 * **Two font families:** 22 single-stroke Hershey fonts, plus **normal outline fonts** (13 bundled OFL fonts and your own `.ttf` / `.otf` / `.woff` uploads, stored in your browser's IndexedDB and embedded in project files). Draw outlines or hatch fills, compensated for the pen tip size.
 * **Per-pen settings:** up to 8 pens with color, Z pressure, and **tip size**; every object can use a different pen in a single job.
 * **Bambu Lab A1 setup:** optional **bed leveling** toggle (off by default, with the matching `G29` block when on), pen Z-offsets, dynamic Z-hop, dry run, calibration patterns, and a **Z calibration** file that holds the pen at a chosen height.
+* **Repeat passes for bolder lines:** draw each object, each pen or the whole job up to 10 times in a single print (the counts multiply), for thin or nearly empty pens. Repeating the whole job can pause before each round so you can print several copies on fresh paper.
 * **Native `.gcode.3mf` packaging in the browser:** no cloud backend and no upload. The web build creates the archive on your device.
 * **Direct LAN printing (FTPS + MQTT):** send jobs straight to your A1 over local Wi-Fi without opening Bambu Studio (desktop app and local dev only).
 * **Export workflow dialogs:** after exporting, a short checklist tells you what to do next in Bambu Studio or on the printer.

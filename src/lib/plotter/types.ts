@@ -178,6 +178,8 @@ export type PlotObject = {
   penId?: string;
   /** Line pitch used by the fill that made this object, mm. */
   fillSpacing?: number;
+  /** How many times this object is drawn (1 to 10). Multiplies the pen and project passes. */
+  passes?: number;
 };
 
 export type PaperPreset = "a4" | "a5" | "a6" | "card" | "square" | "custom";
@@ -209,6 +211,16 @@ export type Pen = {
   nozzleDistance?: number;
   /** Draw speed for this pen, mm/s. Undefined follows the machine. */
   drawSpeed?: number;
+  /** How many times everything drawn with this pen is repeated (1 to 10). */
+  passes?: number;
+};
+
+/** Repeats the whole job, for example to print several copies on fresh paper. */
+export type RepeatSettings = {
+  /** Number of times the job is drawn (1 to 10). */
+  count: number;
+  /** Pause (M400 U1) before every repeat after the first. */
+  pause: boolean;
 };
 
 export type HopSettings = {
@@ -227,4 +239,5 @@ export type PlotDocument = {
   paper?: PaperSettings;
   pens?: Pen[];
   hop?: HopSettings;
+  repeat?: RepeatSettings;
 };

@@ -359,6 +359,12 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
     [updateMany],
   );
 
+  const setPasses = useCallback(
+    (ids: string[], passes: number) =>
+      updateMany(ids, (o) => ({ ...o, passes: passes > 1 ? passes : undefined })),
+    [updateMany],
+  );
+
   const fitToPaper = useCallback(
     (mode: "contain" | "stretch") => {
       const { doc: d, selectedIds: sel, machine: m } = latest.current;
@@ -389,6 +395,7 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
     patchObject,
     onTransformFromCanvas,
     assignPen,
+    setPasses,
     fitToPaper,
   };
 }

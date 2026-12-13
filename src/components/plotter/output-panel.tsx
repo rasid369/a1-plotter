@@ -6,8 +6,9 @@ import { IS_WEB } from "@/lib/app-mode";
 import { RELEASES_URL } from "@/lib/links";
 import { tr, useLang, useT } from "@/lib/i18n";
 import { formatDuration } from "@/lib/plotter/simulate";
-import type { PlotJobStats } from "@/lib/plotter/types";
-import { ActionButton, Section, ToggleRow } from "./editor-ui";
+import { clampPasses, MAX_PASSES } from "@/lib/plotter/passes";
+import type { PlotJobStats, RepeatSettings } from "@/lib/plotter/types";
+import { ActionButton, NumberField, Section, ToggleRow } from "./editor-ui";
 
 const PREVIEW_CHARS = 150_000;
 
@@ -28,6 +29,10 @@ type Props = {
   estimateSeconds: number;
   warning: string | null;
   notice?: string | null;
+  repeat: RepeatSettings | undefined;
+  onRepeat: (repeat: RepeatSettings | undefined) => void;
+  /** Highest number of times any object is drawn, including repeats. */
+  maxPasses: number;
   optimize: boolean;
   optimizeBusy: boolean;
   travelSaving: { before: number; after: number } | null;
@@ -56,6 +61,9 @@ export function OutputPanel({
   estimateSeconds,
   warning,
   notice,
+  repeat,
+  onRepeat,
+  maxPasses,
   optimize,
   optimizeBusy,
   travelSaving,
@@ -120,6 +128,54 @@ export function OutputPanel({
               )
             : t("Disables the pen (Z stays raised) so the toolpath can be checked without drawing.")}
         </p>
+      </Section>
+
+      <Section title={t("Repeat whole job")}>
+        <NumberField
+          id="o-repeat"
+          label={t("Times to draw the whole job")}
+          value={clampPasses(repeat?.count)}
+          step={1}
+          digits={0}
+          min={1}
+          max={MAX_PASSES}
+          onCommit={(v) => {
+            const count = clampPasses(v);
+            const pause = repeat?.pause === true;
+            onRepeat(count > 1 || pause ? { count, pause } : undefined);
+          }}
+        />
+        <ToggleRow
+          id="o-repeat-pause"
+          label={t("Pause before each repeat")}
+          checked={repeat?.pause === true}
+          onChange={(pause) => {
+            const count = clampPasses(repeat?.count);
+            onRepeat(count > 1 || pause ? { count, pause } : undefined);
+          }}
+        />
+        <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
+          {repeat?.pause
+            ? t(
+                "The printer pauses before every repeat after the first, so you can put in fresh paper and press resume.",
+              )
+            : t(
+                "Draws everything again right after the previous round, for a bolder line. Turn on the pause to print several copies on fresh paper.",
+              )}
+        </p>
+        {maxPasses > 1 && (
+          <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
+            {t("Most-drawn objects are plotted {n} times in total (object x pen x job repeats).", {
+              n: maxPasses,
+            })}
+          </p>
+        )}
+        {maxPasses > 20 && (
+          <p className="flex items-start gap-2 rounded-lg border border-amber-400/40 bg-amber-400/10 px-2.5 py-2 text-xs leading-relaxed text-amber-300">
+            <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+            {t("That is a lot of passes. The paper may wear through and the print will take a long time.")}
+          </p>
+        )}
       </Section>
 
       {IS_WEB && (

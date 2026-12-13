@@ -2,7 +2,7 @@ import { roundCoord } from "./geometry";
 import type { HopSettings, Pen, PlotterMachineSettings } from "./types";
 
 export type JobExtras = {
-  groups: Array<{ pen: Pen; pathCount: number }>;
+  groups: Array<{ pen: Pen; pathCount: number; pauseBefore?: boolean }>;
   dryRun: boolean;
   hop?: HopSettings;
 };
@@ -61,7 +61,8 @@ export function applyJobExtras(
 
   let pathIndex = -1;
   let sinceMarker = Infinity;
-  let currentGroup = 0;
+  let repeatNo = 1;
+  const repeatTotal = 1 + extras.groups.filter((g) => g.pauseBefore).length;
 
   for (let li = 0; li < lines.length; li++) {
     const line = lines[li];
@@ -73,21 +74,33 @@ export function applyJobExtras(
       pathIndex++;
       sinceMarker = 0;
       const gi = groupAt(pathIndex);
-      if (gi !== currentGroup && firstPathOfGroup[gi] === pathIndex) {
-        const pen = extras.groups[gi].pen;
-        if (!extras.dryRun) {
-          out.push(
-            `; PEN CHANGE: ${pen.name} (${pen.color})${pen.tipSize !== undefined ? ` tip ${fmt(pen.tipSize)} mm` : ""}`,
-          );
+      if (gi > 0 && firstPathOfGroup[gi] === pathIndex) {
+        const group = extras.groups[gi];
+        const penChanged = group.pen.id !== extras.groups[gi - 1].pen.id;
+        const pen = group.pen;
+        if (group.pauseBefore) repeatNo++;
+        if (extras.dryRun) {
+          if (group.pauseBefore) {
+            out.push(`; REPEAT ${repeatNo} OF ${repeatTotal} (pause skipped in dry run)`);
+          }
+          if (penChanged) out.push(`; PEN CHANGE (skipped in dry run): ${pen.name}`);
+        } else if (penChanged || group.pauseBefore) {
+          if (group.pauseBefore) out.push(`; REPEAT ${repeatNo} OF ${repeatTotal}`);
+          if (penChanged) {
+            out.push(
+              `; PEN CHANGE: ${pen.name} (${pen.color})${pen.tipSize !== undefined ? ` tip ${fmt(pen.tipSize)} mm` : ""}`,
+            );
+          }
           out.push(`G1 Z${fmt(machine.penUpZ + 6)} F${zF}`);
           out.push("G1 X35 Y35 F6000");
           out.push("M400");
-          out.push(`M117 Change pen: ${pen.name}`);
+          out.push(
+            group.pauseBefore
+              ? `M117 Repeat ${repeatNo} of ${repeatTotal}${penChanged ? `: change pen ${pen.name}` : ""}`
+              : `M117 Change pen: ${pen.name}`,
+          );
           out.push("M400 U1");
-        } else {
-          out.push(`; PEN CHANGE (skipped in dry run): ${pen.name}`);
         }
-        currentGroup = gi;
       }
       out.push(line);
       continue;
