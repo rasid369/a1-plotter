@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { buildGcode3mf } from "@/lib/plotter/gcode-3mf";
 
-const MAX_GCODE_BYTES = 8 * 1024 * 1024;
+const MAX_GCODE_BYTES = 64 * 1024 * 1024;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX = 20;
 const recentCalls: number[] = [];

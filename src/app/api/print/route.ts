@@ -112,7 +112,7 @@ export async function POST(req: Request) {
     if (!gcode.includes("G1")) {
       return NextResponse.json({ error: "G-code is empty or invalid." }, { status: 400 });
     }
-    if (gcode.length > 40_000_000) {
+    if (gcode.length > 64 * 1024 * 1024) {
       return NextResponse.json({ error: "G-code is too large." }, { status: 400 });
     }
     const bedWidth = Number(body.bedWidth) > 0 ? Number(body.bedWidth) : 256;
