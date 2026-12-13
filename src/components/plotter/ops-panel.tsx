@@ -3,7 +3,8 @@
 import { Frame, Maximize } from "lucide-react";
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
-import { sharedCustomTip } from "@/lib/plotter/pens";
+import { sharedCustomTip, solidFillSpacing } from "@/lib/plotter/pens";
+import { MIN_FILL_SPACING } from "@/lib/plotter/shape-ops";
 import type {
   BooleanOp,
   FillKind,
@@ -69,7 +70,9 @@ export function OpsPanel({
   if (selected.length === 0) return null;
   const tip = sharedCustomTip(selected, pens);
   const fillNow: FillOptions =
-    tip !== undefined && !spacingSet ? { ...fill, spacing: tip } : fill;
+    tip !== undefined && !spacingSet
+      ? { ...fill, spacing: solidFillSpacing(tip) }
+      : fill;
   const offsetNow: OffsetOptions =
     tip !== undefined && !distanceSet ? { ...offset, distance: tip } : offset;
   const ids = selected.map((o) => o.id);
@@ -144,8 +147,8 @@ export function OpsPanel({
             label={t("Spacing")}
             value={fillNow.spacing}
             suffix="mm"
-            step={0.5}
-            min={0.1}
+            step={0.05}
+            min={MIN_FILL_SPACING}
             max={50}
             onCommit={(v) => {
               setSpacingSet(true);

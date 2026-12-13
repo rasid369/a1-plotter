@@ -60,6 +60,7 @@ export function EditorShell() {
   const [tab, setTab] = useState<PanelTab>("object");
   const [optimize, setOptimize] = useState(true);
   const [dryRun, setDryRun] = useState(false);
+  const [lockRatio, setLockRatio] = useState(true);
   const [confirmReset, setConfirmReset] = useState<"settings" | "project" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const projectRef = useRef<HTMLInputElement>(null);
@@ -329,6 +330,7 @@ export function EditorShell() {
               penColors={penColors}
               penTips={penTips}
               unreachableMm={jobState.unreachableMm}
+              lockRatio={lockRatio}
               onSelect={select}
               onCheckpoint={checkpoint}
               onTransform={edits.onTransformFromCanvas}
@@ -386,6 +388,8 @@ export function EditorShell() {
           onOptimize={setOptimize}
           dryRun={dryRun}
           onDryRun={setDryRun}
+          lockRatio={lockRatio}
+          onLockRatio={setLockRatio}
           canExport={canExport}
           onResetSettings={() => setConfirmReset("settings")}
         />

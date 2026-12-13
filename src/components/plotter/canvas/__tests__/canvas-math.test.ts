@@ -124,6 +124,30 @@ describe("resizeFromHandle", () => {
     expect(r.newH).toBeCloseTo(20, 9);
   });
 
+  it("keeps the aspect ratio on corners when the ratio is locked", () => {
+    const r = resizeFromHandle({ ...base, lockRatio: true, handle: "ne", mm: { x: 20, y: 10 } });
+    expect(r.newW).toBeCloseTo(20, 9);
+    expect(r.newH).toBeCloseTo(20, 9);
+  });
+
+  it("scales both axes together on an edge handle when locked", () => {
+    const r = resizeFromHandle({ ...base, lockRatio: true, handle: "e", mm: { x: 20, y: 0 } });
+    expect(r).toMatchObject({ newW: 20, newH: 20 });
+    const v = resizeFromHandle({ ...base, lockRatio: true, handle: "s", mm: { x: 0, y: -30 } });
+    expect(v).toMatchObject({ newW: 30, newH: 30 });
+  });
+
+  it("lets Shift resize freely while the ratio is locked", () => {
+    const r = resizeFromHandle({
+      ...base,
+      lockRatio: true,
+      shift: true,
+      handle: "ne",
+      mm: { x: 30, y: 15 },
+    });
+    expect(r).toMatchObject({ newW: 30, newH: 15 });
+  });
+
   it("never shrinks below the minimum size", () => {
     const r = resizeFromHandle({ ...base, handle: "e", mm: { x: -5, y: 0 } });
     expect(r.newW).toBe(0.5);

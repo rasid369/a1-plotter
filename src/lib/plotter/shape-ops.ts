@@ -306,6 +306,9 @@ export type FillOptions = {
 
 export const MAX_FILL_SEGMENTS = 60000;
 
+/** Smallest fill line spacing in mm; fine enough for overlap with a 0.1 mm pen. */
+export const MIN_FILL_SPACING = 0.05;
+
 function connectZigzag(
   strokes: Polyline[],
   spacing: number,
@@ -358,7 +361,7 @@ function rawPattern(
   o: FillOptions,
   angle: number,
 ): Polyline[] {
-  const spacing = Math.max(0.2, o.spacing);
+  const spacing = Math.max(MIN_FILL_SPACING, o.spacing);
   if (o.kind === "spiral") return spiralLines(box, spacing);
   if (o.kind === "hexagon") return hexLines(box, spacing, angle);
   const lines = parallelLines(box, spacing, angle);
@@ -377,7 +380,7 @@ function fillAt(
   const clipped: Polyline[] = [];
   for (const line of pattern) clipped.push(...clipPolyline(line, edges));
   if (o.kind === "lines" && o.connect) {
-    return connectZigzag(clipped, Math.max(0.2, o.spacing), edges);
+    return connectZigzag(clipped, Math.max(MIN_FILL_SPACING, o.spacing), edges);
   }
   return clipped;
 }
@@ -389,7 +392,7 @@ export function fillRings(
 ): Polyline[] | null {
   if (!rings.length) return [];
   const box = boundsOf(rings);
-  const spacing = Math.max(0.2, o.spacing);
+  const spacing = Math.max(MIN_FILL_SPACING, o.spacing);
   const estimate =
     ((box.maxX - box.minX) * (box.maxY - box.minY)) / (spacing * spacing) / 10;
   if (estimate > MAX_FILL_SEGMENTS) return null;

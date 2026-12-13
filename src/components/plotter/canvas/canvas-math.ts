@@ -138,7 +138,8 @@ export function snapMove(
 
 /**
  * New width and height of a box being resized by dragging `handle` to `mm`.
- * `anchor` is the opposite corner/edge that stays fixed. Shift keeps the aspect ratio on corners.
+ * `anchor` is the opposite corner/edge that stays fixed. The aspect ratio is kept when `lockRatio`
+ * is on; holding Shift inverts that for the drag. Edge handles then scale both axes together.
  */
 export function resizeFromHandle(opts: {
   mm: Point;
@@ -148,15 +149,17 @@ export function resizeFromHandle(opts: {
   w0: number;
   h0: number;
   shift: boolean;
+  lockRatio?: boolean;
 }): { newW: number; newH: number; dx: number; dy: number } {
-  const { mm, anchor, rotationDeg, handle, w0, h0, shift } = opts;
+  const { mm, anchor, rotationDeg, handle, w0, h0, shift, lockRatio = false } = opts;
   const v = rotatePoint({ x: mm.x - anchor.x, y: mm.y - anchor.y }, -rotationDeg);
   const [dx, dy] = HANDLE_DIR[handle];
   let newW = dx !== 0 ? Math.max(MIN_SIZE_MM, v.x * dx) : w0;
   let newH = dy !== 0 ? Math.max(MIN_SIZE_MM, v.y * dy) : h0;
-  const corner = dx !== 0 && dy !== 0;
-  if (corner && shift && w0 > 0 && h0 > 0) {
-    const f = Math.max(newW / w0, newH / h0);
+  const keepRatio = lockRatio !== shift;
+  if (keepRatio && w0 > 0 && h0 > 0) {
+    const corner = dx !== 0 && dy !== 0;
+    const f = corner ? Math.max(newW / w0, newH / h0) : dx !== 0 ? newW / w0 : newH / h0;
     newW = w0 * f;
     newH = h0 * f;
   }

@@ -1,7 +1,6 @@
 "use client";
 
 import { AlignCenter, Copy, FlipHorizontal2, FlipVertical2, Maximize2, Trash2 } from "lucide-react";
-import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import { MAKERWORLD_URL } from "@/lib/links";
 import { SHAPE_LABELS } from "@/lib/plotter/shapes";
@@ -17,6 +16,8 @@ import { TraceControls } from "./properties/trace-controls";
 
 type Props = {
   selected: PlotObject[];
+  lockRatio: boolean;
+  onLockRatio: (v: boolean) => void;
   onTransform: (id: string, patch: Partial<ObjectTransform>) => void;
   onUpdateText: (id: string, patch: Partial<TextSource>) => void;
   guides: Array<{ id: string; name: string }>;
@@ -36,6 +37,8 @@ type Props = {
 
 export function PropertiesPanel({
   selected,
+  lockRatio,
+  onLockRatio,
   onTransform,
   onUpdateText,
   guides,
@@ -49,8 +52,6 @@ export function PropertiesPanel({
   onRemove,
 }: Props) {
   const t = useT();
-  const [lockRatio, setLockRatio] = useState(true);
-
   if (selected.length === 0) {
     return (
       <Section title={t("Project")}>
@@ -222,7 +223,7 @@ export function PropertiesPanel({
               id="p-lock"
               label={t("Lock aspect ratio")}
               checked={lockRatio}
-              onChange={setLockRatio}
+              onChange={onLockRatio}
             />
             <RangeField
               id="p-scale"

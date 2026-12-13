@@ -50,6 +50,8 @@ type Props = {
   onOptimize: (v: boolean) => void;
   dryRun: boolean;
   onDryRun: (v: boolean) => void;
+  lockRatio: boolean;
+  onLockRatio: (v: boolean) => void;
   canExport: boolean;
   onResetSettings: () => void;
 };
@@ -75,6 +77,8 @@ export function EditorSidePanel({
   onOptimize,
   dryRun,
   onDryRun,
+  lockRatio,
+  onLockRatio,
   canExport,
   onResetSettings,
 }: Props) {
@@ -135,6 +139,8 @@ export function EditorSidePanel({
             </div>
             <PropertiesPanel
               selected={selected}
+              lockRatio={lockRatio}
+              onLockRatio={onLockRatio}
               onTransform={edits.updateTransform}
               onUpdateText={edits.updateText}
               guides={doc.objects.map((o) => ({ id: o.id, name: o.name }))}

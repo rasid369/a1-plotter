@@ -105,6 +105,7 @@ type Props = {
   penTips: Record<string, number>;
   /** Height of the strip at the top of the bed the pen cannot reach, mm. */
   unreachableMm: number;
+  lockRatio: boolean;
   onSelect: (ids: string[]) => void;
   onCheckpoint: () => void;
   onTransform: (ids: string[], fn: (o: PlotObject) => PlotObject) => void;
@@ -133,6 +134,7 @@ export function CanvasEditor({
   penColors,
   penTips,
   unreachableMm,
+  lockRatio,
   onSelect,
   onCheckpoint,
   onTransform,
@@ -507,6 +509,7 @@ export function CanvasEditor({
           w0: d.w0,
           h0: d.h0,
           shift: e.shiftKey,
+          lockRatio,
         });
         if (!d.checkpointed) {
           onCheckpoint();

@@ -47,6 +47,13 @@ export function penTipMap(pens: Pen[]): Record<string, number> {
   return map;
 }
 
+/** Share of the pen tip used as fill line spacing so neighbouring strokes overlap slightly. */
+export const SOLID_FILL_RATIO = 0.9;
+
+export function solidFillSpacing(tip: number): number {
+  return Math.max(0.05, Math.round(tip * SOLID_FILL_RATIO * 100) / 100);
+}
+
 /** Tip of the single pen shared by the objects, when that pen has a custom tip. */
 export function sharedCustomTip(objects: PlotObject[], pens: Pen[]): number | undefined {
   if (!objects.length) return undefined;
