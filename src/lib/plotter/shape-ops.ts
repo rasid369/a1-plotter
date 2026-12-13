@@ -225,24 +225,78 @@ function rotateAbout(p: Point, c: Point, rad: number): Point {
   return { x: c.x + x * cos - y * sin, y: c.y + x * sin + y * cos };
 }
 
-function parallelLines(
+/**
+ * Parallel hatch lines clipped to the rings with the even-odd rule. The rings are rotated so the
+ * lines run along x; every edge then adds its crossing to the scanlines it spans, and each
+ * scanline pairs its sorted crossings into strokes. Returns null once `budget.left` strokes are
+ * exceeded.
+ */
+function scanlineHatch(
+  edges: Edge[],
   box: { minX: number; minY: number; maxX: number; maxY: number },
   spacing: number,
   angleDeg: number,
-): Polyline[] {
+  budget: { left: number },
+): Polyline[] | null {
   const c = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 };
-  const R = Math.hypot(box.maxX - box.minX, box.maxY - box.minY) / 2 + spacing;
   const rad = (angleDeg * Math.PI) / 180;
-  const lines: Polyline[] = [];
-  const n = Math.ceil(R / spacing);
-  for (let i = -n; i <= n; i++) {
-    const y = c.y + i * spacing;
-    lines.push([
-      rotateAbout({ x: c.x - R, y }, c, rad),
-      rotateAbout({ x: c.x + R, y }, c, rad),
-    ]);
+  const cos = Math.cos(-rad);
+  const sin = Math.sin(-rad);
+  const local = edges.map((e) => {
+    const ax = e.ax - c.x;
+    const ay = e.ay - c.y;
+    const bx = e.bx - c.x;
+    const by = e.by - c.y;
+    return {
+      ax: ax * cos - ay * sin,
+      ay: ax * sin + ay * cos,
+      bx: bx * cos - by * sin,
+      by: bx * sin + by * cos,
+    };
+  });
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const e of local) {
+    minY = Math.min(minY, e.ay, e.by);
+    maxY = Math.max(maxY, e.ay, e.by);
   }
-  return lines;
+  if (!(maxY > minY)) return [];
+  const first = Math.ceil(minY / spacing);
+  const last = Math.ceil(maxY / spacing) - 1;
+  const lineCount = last - first + 1;
+  if (lineCount <= 0) return [];
+  if (lineCount > 40000) return null;
+  const crossings: number[][] = new Array(lineCount);
+  for (let i = 0; i < lineCount; i++) crossings[i] = [];
+  for (const e of local) {
+    if (e.ay === e.by) continue;
+    const lo = Math.min(e.ay, e.by);
+    const hi = Math.max(e.ay, e.by);
+    const from = Math.max(first, Math.ceil(lo / spacing));
+    const to = Math.min(last, Math.ceil(hi / spacing) - 1);
+    const slope = (e.bx - e.ax) / (e.by - e.ay);
+    for (let i = from; i <= to; i++) {
+      crossings[i - first].push(e.ax + (i * spacing - e.ay) * slope);
+    }
+  }
+  const back = (x: number, y: number): Point => {
+    const cb = Math.cos(rad);
+    const sb = Math.sin(rad);
+    return { x: c.x + x * cb - y * sb, y: c.y + x * sb + y * cb };
+  };
+  const out: Polyline[] = [];
+  for (let i = 0; i < lineCount; i++) {
+    const xs = crossings[i];
+    if (xs.length < 2) continue;
+    xs.sort((p, q) => p - q);
+    const y = (first + i) * spacing;
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      if (xs[k + 1] - xs[k] < 1e-9) continue;
+      if (--budget.left < 0) return null;
+      out.push([back(xs[k], y), back(xs[k + 1], y)]);
+    }
+  }
+  return out;
 }
 
 function spiralLines(
@@ -306,13 +360,40 @@ export type FillOptions = {
 
 export const MAX_FILL_SEGMENTS = 60000;
 
+/** Most hatch strokes one fill may create before it is refused as too heavy. */
+export const MAX_FILL_STROKES = 200000;
+
 /** Smallest fill line spacing in mm; fine enough for overlap with a 0.1 mm pen. */
 export const MIN_FILL_SPACING = 0.05;
+
+/** Point-in-rings test (even-odd) that only visits the edges near the point's row. */
+function insideTester(edges: Edge[]): (x: number, y: number) => boolean {
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const e of edges) {
+    minY = Math.min(minY, e.ay, e.by);
+    maxY = Math.max(maxY, e.ay, e.by);
+  }
+  const rows = Math.max(1, Math.min(1024, Math.ceil(edges.length / 8)));
+  const h = (maxY - minY) / rows || 1;
+  const buckets: Edge[][] = Array.from({ length: rows }, () => []);
+  const rowOf = (y: number) =>
+    Math.min(rows - 1, Math.max(0, Math.floor((y - minY) / h)));
+  for (const e of edges) {
+    const lo = rowOf(Math.min(e.ay, e.by));
+    const hi = rowOf(Math.max(e.ay, e.by));
+    for (let r = lo; r <= hi; r++) buckets[r].push(e);
+  }
+  return (x, y) => {
+    if (y < minY || y > maxY) return false;
+    return insideEvenOdd(buckets[rowOf(y)], x, y);
+  };
+}
 
 function connectZigzag(
   strokes: Polyline[],
   spacing: number,
-  edges: Edge[],
+  inside: (x: number, y: number) => boolean,
 ): Polyline[] {
   const out: Polyline[] = [];
   const maxGap = spacing * 1.8;
@@ -347,7 +428,7 @@ function connectZigzag(
       const s = bestReverse ? strokes[best].slice().reverse() : strokes[best];
       const mid = { x: (tail.x + s[0].x) / 2, y: (tail.y + s[0].y) / 2 };
       // A hop that leaves the shape would draw outside it, so start a new stroke instead.
-      if (!insideEvenOdd(edges, mid.x, mid.y)) break;
+      if (!inside(mid.x, mid.y)) break;
       used[best] = true;
       chain = chain.concat(s);
     }
@@ -356,31 +437,34 @@ function connectZigzag(
   return out;
 }
 
-function rawPattern(
-  box: ReturnType<typeof boundsOf>,
-  o: FillOptions,
-  angle: number,
-): Polyline[] {
-  const spacing = Math.max(MIN_FILL_SPACING, o.spacing);
-  if (o.kind === "spiral") return spiralLines(box, spacing);
-  if (o.kind === "hexagon") return hexLines(box, spacing, angle);
-  const lines = parallelLines(box, spacing, angle);
-  if (o.kind === "grid") lines.push(...parallelLines(box, spacing, angle + 90));
-  return lines;
-}
-
 function fillAt(
   rings: Polyline[],
   edges: Edge[],
   o: FillOptions,
   angle: number,
-): Polyline[] {
+): Polyline[] | null {
   const box = boundsOf(rings);
-  const pattern = rawPattern(box, o, angle);
-  const clipped: Polyline[] = [];
-  for (const line of pattern) clipped.push(...clipPolyline(line, edges));
+  const spacing = Math.max(MIN_FILL_SPACING, o.spacing);
+  let clipped: Polyline[] = [];
+  if (o.kind === "lines" || o.kind === "grid") {
+    const budget = { left: MAX_FILL_STROKES };
+    const a = scanlineHatch(edges, box, spacing, angle, budget);
+    if (!a) return null;
+    clipped = a;
+    if (o.kind === "grid") {
+      const b = scanlineHatch(edges, box, spacing, angle + 90, budget);
+      if (!b) return null;
+      clipped = a.concat(b);
+    }
+  } else {
+    const pattern =
+      o.kind === "spiral"
+        ? spiralLines(box, spacing)
+        : hexLines(box, spacing, angle);
+    for (const line of pattern) clipped.push(...clipPolyline(line, edges));
+  }
   if (o.kind === "lines" && o.connect) {
-    return connectZigzag(clipped, Math.max(MIN_FILL_SPACING, o.spacing), edges);
+    return connectZigzag(clipped, spacing, insideTester(edges));
   }
   return clipped;
 }
@@ -393,21 +477,24 @@ export function fillRings(
   if (!rings.length) return [];
   const box = boundsOf(rings);
   const spacing = Math.max(MIN_FILL_SPACING, o.spacing);
-  const estimate =
-    ((box.maxX - box.minX) * (box.maxY - box.minY)) / (spacing * spacing) / 10;
-  if (estimate > MAX_FILL_SEGMENTS) return null;
+  if (o.kind === "spiral" || o.kind === "hexagon") {
+    const estimate =
+      ((box.maxX - box.minX) * (box.maxY - box.minY)) / (spacing * spacing) / 10;
+    if (estimate > MAX_FILL_SEGMENTS) return null;
+  }
   const edges = edgesOf(rings);
   if (!(o.autoAngle && (o.kind === "lines" || o.kind === "grid"))) {
     return fillAt(rings, edges, o, o.angle);
   }
-  let best: Polyline[] = [];
+  let best: Polyline[] | null = null;
   let bestScore = Infinity;
   for (let a = 0; a < 180; a += 15) {
     const res = fillAt(rings, edges, o, a);
+    if (res === null) return null;
     if (res.length < bestScore) {
       bestScore = res.length;
       best = res;
     }
   }
-  return best;
+  return best ?? [];
 }
