@@ -13,7 +13,7 @@ function feed(mmPerSec: number): number {
 
 function fmt(n: number, digits = 3): string {
   const r = roundCoord(n, digits);
-  return Number.isInteger(r) ? String(r) : String(r);
+  return String(r);
 }
 
 /** Tiny relative E so Bambu Studio classifies the move as Extrude (viewer layers). */
@@ -62,6 +62,11 @@ export function computeStats(paths: Polyline[]): PlotJobStats {
   };
 }
 
+/** Bambu Studio writes multi-line config values on one comment line, with a literal "\n" between lines. */
+function configGcode(text: string): string {
+  return text.trimEnd().split(/\r?\n/).join("\\n").replace(/"/g, '\\"');
+}
+
 /** Patch live machine values into the full Studio CONFIG_BLOCK (≥80 keys required). */
 function patchedConfigBlock(machine: PlotterMachineSettings): string {
   const layer = machine.penDownZ > 0 ? machine.penDownZ : 0.1;
@@ -80,9 +85,12 @@ function patchedConfigBlock(machine: PlotterMachineSettings): string {
       `; printable_area = 0x0,${machine.bedWidth}x0,${machine.bedWidth}x${machine.bedHeight},0x${machine.bedHeight}`,
     ],
     [/^; printable_height = .*$/m, `; printable_height = ${machine.bedHeight}`],
+    [/^; machine_start_gcode = .*$/m, `; machine_start_gcode = ${configGcode(machine.startGcode)}`],
+    [/^; machine_end_gcode = .*$/m, `; machine_end_gcode = ${configGcode(machine.endGcode)}`],
   ];
   for (const [re, value] of replacements) {
-    block = block.replace(re, value);
+    // A function keeps "$&" and similar sequences in user G-code from being interpreted.
+    block = block.replace(re, () => value);
   }
   return block;
 }

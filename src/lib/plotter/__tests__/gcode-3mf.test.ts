@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import { crc32 as nodeCrc32 } from "node:zlib";
 import { unzipSync, unzlibSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_MACHINE } from "../defaults";
+import { generatePlotterGcode } from "../gcode";
 import { buildGcode3mf } from "../gcode-3mf";
 import { md5Hex } from "../md5";
 
@@ -66,6 +68,27 @@ describe("buildGcode3mf", () => {
     }
   });
 
+  it("deflates large entries and still reads back identically", () => {
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+    let at = view.getUint32(zip.length - 22 + 16, true);
+    let gcodeMethod = -1;
+    let packed = 0;
+    for (let i = 0; i < names.length; i++) {
+      const nameLen = view.getUint16(at + 28, true);
+      const name = new TextDecoder().decode(zip.subarray(at + 46, at + 46 + nameLen));
+      const method = view.getUint16(at + 10, true);
+      const compressed = view.getUint32(at + 20, true);
+      const original = view.getUint32(at + 24, true);
+      expect(original).toBe(files[name].length);
+      if (method === 0) expect(compressed).toBe(original);
+      if (name === "Metadata/plate_1.gcode") gcodeMethod = method;
+      packed += compressed;
+      at += 46 + nameLen;
+    }
+    expect(gcodeMethod).toBe(8);
+    expect(packed).toBeLessThan(Object.values(files).reduce((n, f) => n + f.length, 0));
+  });
+
   it("embeds a valid thumbnail PNG that contains drawn lines", () => {
     const png = files["Metadata/plate_1.png"];
     expect(Array.from(png.subarray(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
@@ -79,5 +102,42 @@ describe("buildGcode3mf", () => {
     let dark = 0;
     for (let i = 1; i < raw.length; i += 4) if (raw[i] === 20 && raw[i + 1] === 60) dark++;
     expect(dark).toBeGreaterThan(0);
+  });
+});
+
+describe("job G-code and 3mf settings", () => {
+  const machine = { ...DEFAULT_MACHINE, startGcode: "G28\nM400 U1 ; mount pen\nG92 Z9.9", endGcode: "M84 ; motors off" };
+  const { gcode } = generatePlotterGcode(
+    [
+      [
+        { x: 10, y: 10 },
+        { x: 20, y: 20 },
+      ],
+    ],
+    machine,
+  );
+  const settings = JSON.parse(
+    new TextDecoder().decode(
+      unzipSync(buildGcode3mf({ gcode, bedSize: 256 }))["Metadata/project_settings.config"],
+    ),
+  ) as Record<string, string>;
+
+  it("writes the job start and end G-code into the CONFIG_BLOCK", () => {
+    expect(gcode).toContain("; machine_start_gcode = G28\\nM400 U1 ; mount pen\\nG92 Z9.9\n");
+    expect(gcode).toContain("; machine_end_gcode = M84 ; motors off\n");
+    expect(gcode).not.toContain("Program Files");
+  });
+
+  it("shows the same start and end G-code in project_settings.config", () => {
+    expect(settings.machine_start_gcode).toBe(machine.startGcode);
+    expect(settings.machine_end_gcode).toBe(machine.endGcode);
+    expect(settings.bed_custom_model).toBe("");
+  });
+
+  it("writes compact JSON", () => {
+    const raw = new TextDecoder().decode(
+      unzipSync(buildGcode3mf({ gcode, bedSize: 256 }))["Metadata/project_settings.config"],
+    );
+    expect(raw).not.toContain("\n");
   });
 });

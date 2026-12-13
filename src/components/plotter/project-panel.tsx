@@ -308,7 +308,7 @@ export function PensSection({
                 value={p.downZ ?? machine.penDownZ}
                 step={0.05}
                 digits={2}
-                min={0}
+                min={-10}
                 max={20}
                 suffix="mm"
                 disabled={p.downZ === undefined}
@@ -317,7 +317,7 @@ export function PensSection({
               <ActionButton
                 onClick={() =>
                   setPen(p.id, {
-                    downZ: p.downZ === undefined ? 0.2 : undefined,
+                    downZ: p.downZ === undefined ? machine.penDownZ : undefined,
                   })
                 }
               >

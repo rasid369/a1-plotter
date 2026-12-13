@@ -18,7 +18,7 @@ function collect(dir: string, out: string[] = []): string[] {
     if (statSync(full).isDirectory()) {
       if (name === "locales" || name === "__tests__") continue;
       collect(full, out);
-    } else if (/\.(ts|tsx)$/.test(name) && name !== "bambu-config-block.ts") out.push(full);
+    } else if (/\.(ts|tsx)$/.test(name)) out.push(full);
   }
   return out;
 }
@@ -31,5 +31,13 @@ describe("source text is English", () => {
       .filter(({ line }) => INDONESIAN.test(line))
       .map(({ line, n }) => `${n}: ${line}`);
     expect(hits).toEqual([]);
+  });
+});
+
+describe("bundled Bambu templates are English", () => {
+  it("bambu-project-settings.json has no Indonesian text or local paths", () => {
+    const text = readFileSync(join(srcDir, "lib/plotter/bambu-project-settings.json"), "utf8");
+    expect(text.split(/\\n|\r?\n/).filter((line) => INDONESIAN.test(line))).toEqual([]);
+    expect(text).not.toMatch(/Program Files|C:\//);
   });
 });

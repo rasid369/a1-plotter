@@ -1,4 +1,4 @@
-import { zlibSync } from "fflate";
+import { deflateSync, zlibSync } from "fflate";
 import { md5Hex } from "./md5";
 import projectSettingsTemplate from "./bambu-project-settings.json";
 
@@ -57,37 +57,42 @@ function buildZip(entries: ZipEntry[]): Uint8Array {
     const name = bytes(entry.name);
     const crc = crc32(entry.data);
     const size = entry.data.length;
+    // Deflate when it helps (G-code and settings shrink a lot); keep tiny or incompressible entries stored.
+    const packed = size > 64 ? deflateSync(entry.data, { level: 9 }) : entry.data;
+    const stored = packed.length >= size;
+    const body = stored ? entry.data : packed;
+    const method = stored ? 0 : 8;
 
     const local = header(30);
     local.view.setUint32(0, 0x04034b50, true);
     local.view.setUint16(4, 20, true);
     local.view.setUint16(6, 0x0800, true);
-    local.view.setUint16(8, 0, true);
+    local.view.setUint16(8, method, true);
     local.view.setUint16(10, 0, true);
     local.view.setUint16(12, 0x21, true);
     local.view.setUint32(14, crc, true);
-    local.view.setUint32(18, size, true);
+    local.view.setUint32(18, body.length, true);
     local.view.setUint32(22, size, true);
     local.view.setUint16(26, name.length, true);
     local.view.setUint16(28, 0, true);
-    chunks.push(local.bytes, name, entry.data);
+    chunks.push(local.bytes, name, body);
 
     const dir = header(46);
     dir.view.setUint32(0, 0x02014b50, true);
     dir.view.setUint16(4, 20, true);
     dir.view.setUint16(6, 20, true);
     dir.view.setUint16(8, 0x0800, true);
-    dir.view.setUint16(10, 0, true);
+    dir.view.setUint16(10, method, true);
     dir.view.setUint16(12, 0, true);
     dir.view.setUint16(14, 0x21, true);
     dir.view.setUint32(16, crc, true);
-    dir.view.setUint32(20, size, true);
+    dir.view.setUint32(20, body.length, true);
     dir.view.setUint32(24, size, true);
     dir.view.setUint16(28, name.length, true);
     dir.view.setUint32(42, offset, true);
     central.push(dir.bytes, name);
 
-    offset += local.bytes.length + name.length + size;
+    offset += local.bytes.length + name.length + body.length;
   }
 
   const centralBuf = concat(central);
@@ -219,6 +224,19 @@ function readConfigValue(gcode: string, key: string): string | undefined {
   return match ? match[1].trim() : undefined;
 }
 
+/** Text between `; NAME_START` and `; NAME_END`, minus the filament comment lines Studio puts there. */
+function readGcodeBlock(gcode: string, name: string): string | undefined {
+  const lines = gcode.split(/\r?\n/);
+  const from = lines.indexOf(`; ${name}_START`);
+  const to = lines.indexOf(`; ${name}_END`);
+  if (from < 0 || to <= from) return undefined;
+  return lines
+    .slice(from + 1, to)
+    .filter((l) => l !== "; filament start gcode" && l !== "; filament end gcode" && l !== "; FEATURE: Custom")
+    .join("\n")
+    .trim();
+}
+
 export type Build3mfOptions = {
   gcode: string;
   bedSize: number;
@@ -247,7 +265,12 @@ function buildProjectSettings(gcode: string): string {
   single("z_hop");
   const area = readConfigValue(gcode, "printable_area");
   if (area) cfg.printable_area = area.split(",");
-  return JSON.stringify(cfg, null, 4);
+  // Show the real start and end G-code of this job instead of the template's.
+  const start = readGcodeBlock(gcode, "MACHINE_START_GCODE");
+  if (start !== undefined) cfg.machine_start_gcode = start;
+  const end = readGcodeBlock(gcode, "MACHINE_END_GCODE");
+  if (end !== undefined) cfg.machine_end_gcode = end;
+  return JSON.stringify(cfg);
 }
 
 export function buildGcode3mf({ gcode, bedSize }: Build3mfOptions): Uint8Array {

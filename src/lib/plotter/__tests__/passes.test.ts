@@ -197,3 +197,14 @@ describe("saving the repeat settings", () => {
     expect(parseProject(serializeProject(base, DEFAULT_MACHINE)).doc.repeat).toBeUndefined();
   });
 });
+
+describe("per-pen pen-down Z", () => {
+  it("accepts a negative value and writes it to the G-code", () => {
+    const gcode = generatePlotterGcode([line(10), line(20)], DEFAULT_MACHINE).gcode;
+    const out = applyJobExtras(gcode, DEFAULT_MACHINE, {
+      groups: [{ pen: { ...penA, downZ: -0.3 }, pathCount: 2 }],
+      dryRun: false,
+    });
+    expect(out).toMatch(/^G1 Z-0\.3 F\d+$/m);
+  });
+});
