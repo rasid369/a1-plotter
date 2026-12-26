@@ -42,7 +42,17 @@ export function MachinePanel({ machine, onChange, onReset, onZCalibrate }: Props
         </p>
         <div className="grid grid-cols-2 gap-2">
           <NumberField id="m-margin" label={t("Margin")} value={machine.margin} suffix="mm" min={0} max={60} onCommit={(v) => onChange({ margin: v })} />
-          <NumberField id="m-dz" label={t("Pen down Z")} value={machine.penDownZ} suffix="mm" step={0.05} onCommit={(v) => onChange({ penDownZ: v })} />
+          <NumberField
+            id="m-dz"
+            label={t("Pen down Z")}
+            hint={t(
+              "Negative Z is closer to the bed (down). 0 is the default. -10 is the bed surface, where the nozzle touches the bed. A smaller or more negative value presses the pen harder.",
+            )}
+            value={machine.penDownZ}
+            suffix="mm"
+            step={0.05}
+            onCommit={(v) => onChange({ penDownZ: v })}
+          />
           <NumberField id="m-uz" label={t("Pen up Z")} value={machine.penUpZ} suffix="mm" step={0.5} onCommit={(v) => onChange({ penUpZ: v })} />
           <NumberField id="m-zs" label={t("Z speed")} value={machine.zHopSpeed} suffix="mm/s" step={5} min={1} max={A1_MAX_SPEED.z} onCommit={(v) => onChange({ zHopSpeed: v })} />
           <NumberField id="m-ds" label={t("Draw speed")} value={machine.drawSpeed} suffix="mm/s" step={10} min={10} max={A1_MAX_SPEED.xy} onCommit={(v) => onChange({ drawSpeed: v })} />

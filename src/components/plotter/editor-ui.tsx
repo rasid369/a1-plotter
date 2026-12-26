@@ -32,11 +32,43 @@ export function Section({
 const fieldClass =
   "h-8 w-full rounded-lg border border-[var(--editor-line-strong)] bg-[var(--editor-bg)] px-2 text-sm text-[var(--editor-text)] outline-none transition-colors placeholder:text-[var(--editor-muted)] focus:border-[var(--editor-accent)] disabled:opacity-50";
 
-export function FieldLabel({ children, htmlFor }: { children: React.ReactNode; htmlFor?: string }) {
+export function HelpTip({ text }: { text: string }) {
   return (
-    <label htmlFor={htmlFor} className="mb-1 block text-[11px] text-[var(--editor-muted)]">
-      {children}
-    </label>
+    <span className="group relative inline-flex">
+      <button
+        type="button"
+        title={text}
+        aria-label={text}
+        className="inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-[var(--editor-line-strong)] text-[10px] font-semibold leading-none text-[var(--editor-muted)] hover:border-[var(--editor-muted)] hover:text-[var(--editor-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--editor-accent)]"
+      >
+        ?
+      </button>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 hidden w-60 -translate-x-1/2 rounded-lg border border-[var(--editor-line-strong)] bg-[var(--editor-panel)] px-2 py-1.5 text-[11px] leading-relaxed text-[var(--editor-text)] shadow-lg group-hover:block group-focus-within:block"
+      >
+        {text}
+      </span>
+    </span>
+  );
+}
+
+export function FieldLabel({
+  children,
+  htmlFor,
+  hint,
+}: {
+  children: React.ReactNode;
+  htmlFor?: string;
+  hint?: string;
+}) {
+  return (
+    <div className="mb-1 flex items-center gap-1">
+      <label htmlFor={htmlFor} className="block text-[11px] text-[var(--editor-muted)]">
+        {children}
+      </label>
+      {hint ? <HelpTip text={hint} /> : null}
+    </div>
   );
 }
 
@@ -56,6 +88,7 @@ export function NumberField({
   max,
   suffix,
   disabled,
+  hint,
 }: {
   id: string;
   label: string;
@@ -67,11 +100,14 @@ export function NumberField({
   max?: number;
   suffix?: string;
   disabled?: boolean;
+  hint?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <div className="min-w-0">
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id} hint={hint}>
+        {label}
+      </FieldLabel>
       <div className="relative">
         <input
           id={id}

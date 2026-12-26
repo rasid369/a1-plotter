@@ -1,7 +1,14 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
+import {
+  DEFAULT_BED_PHOTO_OPACITY,
+  clampBedPhotoOpacity,
+  storeBedPhoto,
+} from "@/lib/plotter/bed-photo";
+import { newId } from "@/lib/plotter/document";
 import { A1_MAX_SPEED } from "@/lib/plotter/defaults";
 import { clampPasses, MAX_PASSES } from "@/lib/plotter/passes";
 import {
@@ -22,15 +29,18 @@ import {
   nozzleDistanceOf,
 } from "@/lib/plotter/pens";
 import type {
+  BedPhotoSettings,
   HopSettings,
   PaperPreset,
   PaperSettings,
   Pen,
   PlotterMachineSettings,
 } from "@/lib/plotter/types";
+import { BedPhotoDialog } from "./bed-photo-dialog";
 import {
   ActionButton,
   NumberField,
+  RangeField,
   Section,
   SegButtons,
   SelectField,
@@ -48,16 +58,36 @@ const presetOptions: Array<{ value: string; label: string }> = [
 export function PaperSection({
   paper,
   machine,
+  bedPhoto,
   onChange,
+  onBedPhoto,
 }: {
   paper: PaperSettings | undefined;
   machine: PlotterMachineSettings;
+  bedPhoto: BedPhotoSettings | undefined;
   onChange: (paper: PaperSettings | undefined) => void;
+  onBedPhoto: (photo: BedPhotoSettings | undefined, history?: boolean) => void;
 }) {
   const t = useT();
   const p = paper ?? DEFAULT_PAPER;
   const patch = (next: Partial<PaperSettings>) => onChange({ ...p, ...next });
   const size = paperSize(p);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  const pickPhoto = (file: File | undefined) => {
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    const okType =
+      file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp)$/.test(name);
+    if (!okType) {
+      setPhotoError(t("Use a JPG, PNG or WebP photo of the bed."));
+      return;
+    }
+    setPhotoError(null);
+    setPendingFile(file);
+  };
   return (
     <Section
       title={t("Paper")}
@@ -197,6 +227,66 @@ export function PaperSection({
           )}
         </>
       )}
+      <div className="flex flex-col gap-2">
+        <span className="text-xs text-[var(--editor-muted)]">{t("Bed photo")}</span>
+        <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
+          {t(
+            "Upload a photo of the bed, mark the four bed corners, and the preview is flattened to a top-down view.",
+          )}
+        </p>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/bmp"
+          className="hidden"
+          onChange={(e) => {
+            pickPhoto(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+        <div className="flex flex-wrap gap-2">
+          <ActionButton onClick={() => fileRef.current?.click()}>
+            {bedPhoto ? t("Replace photo") : t("Upload photo")}
+          </ActionButton>
+          {bedPhoto && (
+            <ActionButton tone="danger" onClick={() => onBedPhoto(undefined)}>
+              {t("Remove photo")}
+            </ActionButton>
+          )}
+        </div>
+        {bedPhoto && (
+          <RangeField
+            id="bed-photo-opacity"
+            label={t("Photo opacity")}
+            value={clampBedPhotoOpacity(bedPhoto.opacity)}
+            min={0}
+            max={1}
+            step={0.05}
+            format={(v) => `${Math.round(v * 100)}%`}
+            onLive={(v) => onBedPhoto({ ...bedPhoto, opacity: v }, false)}
+            onCommit={(v) => onBedPhoto({ ...bedPhoto, opacity: v })}
+          />
+        )}
+        {photoError && (
+          <p className="text-[11px] leading-relaxed text-[var(--editor-danger)]">{photoError}</p>
+        )}
+      </div>
+      {pendingFile && (
+        <BedPhotoDialog
+          file={pendingFile}
+          machine={machine}
+          onClose={() => setPendingFile(null)}
+          onApply={(image) => {
+            const imageId = newId();
+            storeBedPhoto(imageId, image);
+            onBedPhoto({
+              imageId,
+              opacity: bedPhoto?.opacity ?? DEFAULT_BED_PHOTO_OPACITY,
+            });
+            setPendingFile(null);
+          }}
+        />
+      )}
     </Section>
   );
 }
@@ -305,6 +395,9 @@ export function PensSection({
               <NumberField
                 id={`pen-z-${p.id}`}
                 label={t("Z down (pressure)")}
+                hint={t(
+                  "Negative Z is closer to the bed (down). 0 is the default. -10 is the bed surface, where the nozzle touches the bed. A smaller or more negative value presses the pen harder.",
+                )}
                 value={p.downZ ?? machine.penDownZ}
                 step={0.05}
                 digits={2}
@@ -366,7 +459,7 @@ export function PensSection({
       </ul>
       <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
         {t(
-          "Set the pen for each object in the Object tab. With more than one pen, the G-code stops at every change so you can swap the pen and press resume on the printer. A smaller Z down means more pressure.",
+          "Set the pen for each object in the Object tab. With more than one pen, the G-code stops at every change so you can swap the pen and press resume on the printer. Negative Z is closer to the bed (down). 0 is the default. -10 is the bed surface, where the nozzle touches the bed. A smaller Z down means more pressure.",
         )}
       </p>
     </Section>

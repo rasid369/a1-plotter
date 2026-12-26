@@ -233,6 +233,13 @@ export type HopSettings = {
   farZ?: number;
 };
 
+/** Top-down photo of the bed, shown as a preview overlay only. */
+export type BedPhotoSettings = {
+  imageId: string;
+  /** Overlay opacity from 0 to 1. */
+  opacity: number;
+};
+
 export type PlotDocument = {
   name: string;
   objects: PlotObject[];
@@ -240,4 +247,5 @@ export type PlotDocument = {
   pens?: Pen[];
   hop?: HopSettings;
   repeat?: RepeatSettings;
+  bedPhoto?: BedPhotoSettings;
 };

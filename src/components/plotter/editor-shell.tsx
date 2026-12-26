@@ -1,7 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  bedPhotoUrl,
+  ensureBedPhoto,
+  getBedPhotosVersion,
+  subscribeBedPhotos,
+} from "@/lib/plotter/bed-photo";
 import { DEFAULT_MACHINE } from "@/lib/plotter/machine-defaults";
 import { paperColor, paperRect, printableRect } from "@/lib/plotter/paper";
 import { penColorMap, penTipMap } from "@/lib/plotter/pens";
@@ -138,6 +144,19 @@ export function EditorShell() {
         : null,
     [doc.paper, machine],
   );
+  useSyncExternalStore(subscribeBedPhotos, getBedPhotosVersion, () => 0);
+  useEffect(() => {
+    if (doc.bedPhoto) void ensureBedPhoto(doc.bedPhoto.imageId);
+  }, [doc.bedPhoto]);
+  const bedPhotoUrlValue = doc.bedPhoto ? bedPhotoUrl(doc.bedPhoto.imageId) : null;
+  const bedPhotoOverlay =
+    doc.bedPhoto && bedPhotoUrlValue
+      ? { url: bedPhotoUrlValue, opacity: doc.bedPhoto.opacity }
+      : null;
+  const paperFillOpacity =
+    bedPhotoOverlay && bedPhotoOverlay.opacity > 0
+      ? Math.max(0.12, 1 - bedPhotoOverlay.opacity)
+      : 1;
   const penColors = useMemo(() => penColorMap(pens), [pens]);
   const penTips = useMemo(() => penTipMap(pens), [pens]);
 
@@ -150,6 +169,7 @@ export function EditorShell() {
       pens: undefined,
       hop: undefined,
       repeat: undefined,
+      bedPhoto: undefined,
     });
     setConfirmReset(null);
     showToast("info", t("Settings restored to default."));
@@ -334,6 +354,8 @@ export function EditorShell() {
               simulation={simulation.overlay}
               fitSignal={fitSignal}
               paper={paperGeometry}
+              bedPhoto={bedPhotoOverlay}
+              paperFillOpacity={paperFillOpacity}
               penColors={penColors}
               penTips={penTips}
               unreachableMm={jobState.unreachableMm}

@@ -1,4 +1,5 @@
 import { tr } from "@/lib/i18n";
+import { parseBedPhoto } from "./bed-photo";
 import { embedUserFonts, type EmbeddedFonts } from "./fonts";
 import { DEFAULT_MACHINE, stripMachineComments } from "./machine-defaults";
 import { clampPasses } from "./passes";
@@ -90,6 +91,7 @@ export function parseProject(text: string): {
     ...DEFAULT_MACHINE,
     ...(isObject(data.machine) ? (data.machine as Partial<PlotterMachineSettings>) : {}),
   });
+  const bedPhoto = parseBedPhoto(doc.bedPhoto);
   return {
     doc: {
       name: typeof doc.name === "string" ? doc.name : tr("Project"),
@@ -102,6 +104,7 @@ export function parseProject(text: string): {
       ...(isObject(doc.repeat)
         ? { repeat: { count: clampPasses(doc.repeat.count), pause: doc.repeat.pause === true } }
         : {}),
+      ...(bedPhoto ? { bedPhoto } : {}),
     },
     machine,
     fonts: validFonts(data.fonts),

@@ -101,6 +101,8 @@ type Props = {
   } | null;
   fitSignal: number;
   paper: { outer: Rect; inner: Rect; color: string } | null;
+  bedPhoto: { url: string; opacity: number } | null;
+  paperFillOpacity: number;
   penColors: Record<string, string>;
   penTips: Record<string, number>;
   /** Height of the strip at the top of the bed the pen cannot reach, mm. */
@@ -131,6 +133,8 @@ export function CanvasEditor({
   simulation,
   fitSignal,
   paper,
+  bedPhoto,
+  paperFillOpacity,
   penColors,
   penTips,
   unreachableMm,
@@ -705,6 +709,18 @@ export function CanvasEditor({
 
         <g transform={`matrix(${k} 0 0 ${-k} ${view.tx} ${view.ty})`}>
           <rect x={0} y={0} width={bw} height={bh} fill="var(--editor-paper)" />
+          {bedPhoto && (
+            <g transform={`translate(0 ${bh}) scale(1 -1)`} opacity={bedPhoto.opacity} pointerEvents="none">
+              <image
+                href={bedPhoto.url}
+                x={0}
+                y={0}
+                width={bw}
+                height={bh}
+                preserveAspectRatio="none"
+              />
+            </g>
+          )}
           <rect x={0} y={0} width={bw} height={bh} fill="url(#grid10)" />
           {gridMajor.map((x) => (
             <line key={`vx${x}`} x1={x} y1={0} x2={x} y2={bh} stroke="rgba(180,205,215,0.12)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
@@ -714,7 +730,7 @@ export function CanvasEditor({
           ))}
           {paper && (
             <g>
-              <rect x={paper.outer.x} y={paper.outer.y} width={paper.outer.w} height={paper.outer.h} fill={paper.color} stroke="rgba(120,130,140,0.7)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              <rect x={paper.outer.x} y={paper.outer.y} width={paper.outer.w} height={paper.outer.h} fill={paper.color} fillOpacity={paperFillOpacity} stroke="rgba(120,130,140,0.7)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
               <rect x={paper.inner.x} y={paper.inner.y} width={paper.inner.w} height={paper.inner.h} fill="none" stroke="rgba(251,191,36,0.55)" strokeDasharray="3 3" strokeWidth={1} vectorEffect="non-scaling-stroke" />
             </g>
           )}

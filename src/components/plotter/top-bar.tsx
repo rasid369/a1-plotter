@@ -126,14 +126,14 @@ export function TopBar({
       <div className="ml-auto flex items-center gap-1">
         <label
           title={t("Language")}
-          className="relative mr-1 inline-flex h-8 items-center rounded-lg text-[var(--editor-muted)] transition-colors focus-within:text-[var(--editor-text)] hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)]"
+          className="mr-1 inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--editor-line-strong)] pl-2 text-[var(--editor-muted)] transition-colors focus-within:border-[var(--editor-accent)] focus-within:text-[var(--editor-text)] hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)]"
         >
-          <Languages className="pointer-events-none absolute left-2 size-4" aria-hidden />
+          <Languages className="size-4 shrink-0" aria-hidden />
           <select
             aria-label={t("Language")}
             value={lang}
             onChange={(e) => setLang(e.target.value)}
-            className="h-8 cursor-pointer appearance-none rounded-lg border border-[var(--editor-line-strong)] bg-transparent py-0 pl-8 pr-2 text-xs font-medium text-inherit outline-none focus-visible:border-[var(--editor-accent)]"
+            className="h-full cursor-pointer appearance-none bg-transparent py-0 pl-1 pr-2 text-xs font-medium text-inherit outline-none"
           >
             {LOCALES.map((l) => (
               <option key={l.code} value={l.code} lang={l.code} className="bg-[var(--editor-panel)] text-[var(--editor-text)]">

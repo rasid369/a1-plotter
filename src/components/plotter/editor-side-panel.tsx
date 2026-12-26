@@ -186,7 +186,9 @@ export function EditorSidePanel({
             <PaperSection
               paper={doc.paper}
               machine={machine}
+              bedPhoto={doc.bedPhoto}
               onChange={(paper) => patchDoc({ paper })}
+              onBedPhoto={(bedPhoto, history) => patchDoc({ bedPhoto }, history)}
             />
             <PensSection
               pens={pens}
