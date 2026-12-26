@@ -22,6 +22,12 @@ export type PlotterMachineSettings = {
   endGcode: string;
   /** Probe the drawing area before plotting; off means homing only. */
   bedLeveling?: boolean;
+  /** Replace the default Z home touch with a probe at customProbeX/Y. */
+  customProbe?: boolean;
+  /** Custom Z probe X in nozzle space, mm. Undefined means the bed centre. */
+  customProbeX?: number;
+  /** Custom Z probe Y in nozzle space, mm. Undefined means the bed centre. */
+  customProbeY?: number;
   /** Shift G-code from pen space to nozzle space using each pen's nozzle distance. Undefined means on. */
   nozzleOffset?: boolean;
   /** Nozzle to pen distance along Y, mm, for pens that follow the machine. Undefined means the default. */

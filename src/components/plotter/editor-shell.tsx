@@ -8,6 +8,7 @@ import {
   getBedPhotosVersion,
   subscribeBedPhotos,
 } from "@/lib/plotter/bed-photo";
+import { customProbePoint } from "@/lib/plotter/homing";
 import { DEFAULT_MACHINE } from "@/lib/plotter/machine-defaults";
 import { paperColor, paperRect, printableRect } from "@/lib/plotter/paper";
 import { penColorMap, penTipMap } from "@/lib/plotter/pens";
@@ -16,7 +17,7 @@ import type { PlotterMachineSettings, ShapeKind } from "@/lib/plotter/types";
 import { useDocument } from "@/lib/plotter/use-document";
 import { useT } from "@/lib/i18n";
 import { CanvasEditor } from "./canvas-editor";
-import { DropOverlay, EmptyBedHint, ToastBanner } from "./canvas-overlays";
+import { DropOverlay, EmptyBedHint, ImportLoadingOverlay, ToastBanner } from "./canvas-overlays";
 import { EditorSidePanel } from "./editor-side-panel";
 import type { PanelTab, Tool } from "./editor-types";
 import { ConfirmDialog } from "./editor-ui";
@@ -204,7 +205,7 @@ export function EditorShell() {
         type="file"
         multiple
         hidden
-        accept=".svg,.stl,.png,.jpg,.jpeg,.webp,.gif,.bmp,.json,image/*"
+        accept=".svg,.stl,.png,.jpg,.jpeg,.webp,.gif,.bmp,.heic,.heif,.json,image/*"
         onChange={(e) => {
           if (e.target.files) void imports.importFiles(e.target.files);
           e.target.value = "";
@@ -359,6 +360,10 @@ export function EditorShell() {
               penColors={penColors}
               penTips={penTips}
               unreachableMm={jobState.unreachableMm}
+              customProbe={machine.customProbe ? customProbePoint(machine) : null}
+              onCustomProbe={(point) =>
+                setMachine((m) => ({ ...m, customProbeX: point.x, customProbeY: point.y }))
+              }
               lockRatio={lockRatio}
               onSelect={select}
               onCheckpoint={checkpoint}
@@ -379,6 +384,7 @@ export function EditorShell() {
             )}
             {toast && <ToastBanner toast={toast} onDismiss={dismissToast} />}
             {dragging && <DropOverlay />}
+            {imports.importing && <ImportLoadingOverlay />}
           </div>
           {simulation.open && (
             <SimulationBar

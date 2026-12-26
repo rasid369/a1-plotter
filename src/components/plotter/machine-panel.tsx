@@ -6,7 +6,7 @@ import { A1_MAX_SPEED } from "@/lib/plotter/defaults";
 import { DEFAULT_MACHINE } from "@/lib/plotter/machine-defaults";
 import type { PlotterMachineSettings } from "@/lib/plotter/types";
 import { MAX_NOZZLE_DISTANCE, machineNozzleDistance } from "@/lib/plotter/pens";
-import { hasHomingBlock } from "@/lib/plotter/homing";
+import { customProbePoint, hasHomingBlock } from "@/lib/plotter/homing";
 import { ActionButton, FieldLabel, NumberField, Section, ToggleRow } from "./editor-ui";
 
 type Props = {
@@ -102,6 +102,43 @@ export function MachinePanel({ machine, onChange, onReset, onZCalibrate }: Props
               )
             : t("Off: home X, Y and Z only (a single touch at the bed centre).")}
         </p>
+        <ToggleRow
+          id="m-probe"
+          label={t("Custom probe point")}
+          checked={!!machine.customProbe}
+          onChange={(v) => onChange({ customProbe: v })}
+        />
+        <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
+          {machine.customProbe
+            ? t(
+                "After homing X and Y, the nozzle probes Z at the point shown on the canvas. That point is the nozzle position, not the pen position. Drag it to move it. The pen MUST be removed during probing.",
+              )
+            : t("Off: Z homing uses the printer default touch.")}
+        </p>
+        {machine.customProbe && (
+          <div className="grid grid-cols-2 gap-2">
+            <NumberField
+              id="m-probe-x"
+              label="X"
+              value={customProbePoint(machine).x}
+              suffix="mm"
+              step={1}
+              min={0}
+              max={machine.bedWidth}
+              onCommit={(v) => onChange({ customProbeX: v })}
+            />
+            <NumberField
+              id="m-probe-y"
+              label="Y"
+              value={customProbePoint(machine).y}
+              suffix="mm"
+              step={1}
+              min={0}
+              max={machine.bedHeight}
+              onCommit={(v) => onChange({ customProbeY: v })}
+            />
+          </div>
+        )}
         {!hasHomingBlock(machine.startGcode) && (
           <p className="text-[11px] leading-relaxed text-amber-400">
             {t(

@@ -70,4 +70,41 @@ describe("withResolvedHoming", () => {
     expect(on.startGcode).toContain("G29.2 S1");
     expect(on.startGcode).toContain("G29 A1 X45 Y55 I110 J150");
   });
+
+  it("raises Z to 30 mm after homing and updates the legacy G92 height", () => {
+    const resolved = withResolvedHoming(DEFAULT_MACHINE, area);
+    expect(resolved.startGcode).toContain("G1 Z30 F3000");
+    expect(resolved.startGcode).toContain("G92 Z24.9");
+    expect(resolved.startGcode).not.toContain("G1 Z15 F3000");
+    expect(resolved.startGcode).not.toContain("G92 Z9.9");
+  });
+
+  it("rewrites a saved start G-code that still lifts to 15 mm", () => {
+    const legacy = {
+      ...DEFAULT_MACHINE,
+      startGcode: "G28\nG29.2 S0\nG1 Z15 F3000\nG92 Z9.9",
+    };
+    const resolved = withResolvedHoming(legacy, area);
+    expect(resolved.startGcode).toContain("G1 Z30 F3000");
+    expect(resolved.startGcode).toContain("G92 Z24.9");
+  });
+
+  it("homes XY, moves to the custom point, then probes Z", () => {
+    const resolved = withResolvedHoming(
+      { ...DEFAULT_MACHINE, customProbe: true, customProbeX: 40, customProbeY: 50 },
+      area,
+    );
+    expect(resolved.startGcode).toContain("G28 X");
+    expect(resolved.startGcode).toContain("G0 X40 Y50 F6000");
+    expect(resolved.startGcode).toContain("G28 Z P0 T140");
+    expect(resolved.startGcode).not.toMatch(/^G28$/m);
+    expect(resolved.startGcode).toContain("G1 Z30 F3000");
+    const home = resolved.startGcode.indexOf("G28 X");
+    const travel = resolved.startGcode.indexOf("G0 X40 Y50 F6000");
+    const probe = resolved.startGcode.indexOf("G28 Z P0 T140");
+    expect(home).toBeGreaterThanOrEqual(0);
+    expect(travel).toBeGreaterThan(home);
+    expect(probe).toBeGreaterThan(travel);
+    expect(resolved.startGcode.slice(home, travel)).not.toMatch(/G1 Z/);
+  });
 });

@@ -2,20 +2,28 @@ import { roundCoord } from "./geometry";
 import { paperRect } from "./paper";
 import type { Bounds, PaperSettings, PlotterMachineSettings, Polyline } from "./types";
 
-export const HOMING_FLAT = ["G28", "G29.2 S0", "G1 Z15 F3000"].join("\n");
+export const HOME_CLEARANCE_Z = 30;
+
+
+export const HOME_G92_Z = 24.9;
+
+export const HOMING_FLAT = ["G28", "G29.2 S0", `G1 Z${HOME_CLEARANCE_Z} F3000`].join("\n");
 
 export const HOMING_LEVELING = [
   "G28",
   "G29.2 S1",
   "G29 A1 X{first_layer_print_min[0]} Y{first_layer_print_min[1]} I{first_layer_print_size[0]} J{first_layer_print_size[1]}",
-  "G1 Z15 F3000",
+  `G1 Z${HOME_CLEARANCE_Z} F3000`,
 ].join("\n");
 
-const HOMING_BLOCK = /^G28(?:[ \t][^\n]*)?\n(?:G29\.2[^\n]*\n)?(?:G29[ \t][^\n]*\n)?G1 Z[-\d.]+ F\d+[^\n]*$/m;
+const HOMING_BLOCK =
+  /^(?:G28 X|G28)(?:[ \t][^\n]*)?\n(?:G1 Z[-\d.]+ F\d+[^\n]*\n)?(?:G0 X[-\d.]+ Y[-\d.]+ F\d+[^\n]*\n)?(?:G28 Z[^\n]*\n)?(?:G29\.2[^\n]*\n)?(?:G29[ \t][^\n]*\n)?G1 Z[-\d.]+ F\d+[^\n]*$/m;
 
 const LEVELING_MARGIN = 5;
 
 export type LevelingArea = { x: number; y: number; w: number; h: number };
+
+export type ProbePoint = { x: number; y: number };
 
 /** Area measured by the bed levelling probe, clamped to the bed. */
 export function levelingArea(
@@ -61,6 +69,19 @@ export function levelingArea(
   };
 }
 
+function clamp(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v));
+}
+
+export function customProbePoint(machine: PlotterMachineSettings): ProbePoint {
+  const x = machine.customProbeX ?? machine.bedWidth / 2;
+  const y = machine.customProbeY ?? machine.bedHeight / 2;
+  return {
+    x: clamp(x, 0, machine.bedWidth),
+    y: clamp(y, 0, machine.bedHeight),
+  };
+}
+
 function fillTokens(text: string, a: LevelingArea): string {
   const n = (v: number) => String(roundCoord(v, 1));
   return text
@@ -70,20 +91,49 @@ function fillTokens(text: string, a: LevelingArea): string {
     .replace(/\{first_layer_print_size\[1\]\}/g, n(a.h));
 }
 
+function customHomingBlock(machine: PlotterMachineSettings, area: LevelingArea): string {
+  const point = customProbePoint(machine);
+  const n = (v: number) => String(roundCoord(v, 1));
+  const nx = clamp(point.x, 0, machine.bedWidth);
+  const ny = clamp(point.y, 0, machine.bedHeight);
+  const lines = [
+    "G28 X",
+    `G0 X${n(nx)} Y${n(ny)} F6000`,
+    "G28 Z P0 T140",
+  ];
+  if (machine.bedLeveling) {
+    lines.push(
+      "G29.2 S1",
+      `G29 A1 X${n(area.x)} Y${n(area.y)} I${n(area.w)} J${n(area.h)}`,
+    );
+  } else {
+    lines.push("G29.2 S0");
+  }
+  lines.push(`G1 Z${HOME_CLEARANCE_Z} F3000`);
+  return lines.join("\n");
+}
+
+function homingBlock(machine: PlotterMachineSettings, area: LevelingArea): string {
+  if (machine.customProbe) return customHomingBlock(machine, area);
+  return fillTokens(machine.bedLeveling ? HOMING_LEVELING : HOMING_FLAT, area);
+}
+
+function rewriteLegacyClearance(text: string): string {
+  return text
+    .replace(/^G92 Z9\.9\b/m, `G92 Z${HOME_G92_Z}`)
+    .replace(/safe height 15 mm/g, `safe height ${HOME_CLEARANCE_Z} mm`);
+}
+
 export function hasHomingBlock(startGcode: string): boolean {
   return HOMING_BLOCK.test(startGcode.replace(/\r\n/g, "\n"));
 }
 
-/** Start G-code with the homing block chosen by the bed levelling switch and slicer tokens resolved. */
-export function resolveStartGcode(
-  machine: PlotterMachineSettings,
-  area: LevelingArea,
-): string {
+export function resolveStartGcode(machine: PlotterMachineSettings, area: LevelingArea): string {
   let text = machine.startGcode.replace(/\r\n/g, "\n");
   if (HOMING_BLOCK.test(text)) {
-    text = text.replace(HOMING_BLOCK, machine.bedLeveling ? HOMING_LEVELING : HOMING_FLAT);
+    text = text.replace(HOMING_BLOCK, homingBlock(machine, area));
   }
-  return fillTokens(text, area);
+  return rewriteLegacyClearance(fillTokens(text, area));
 }
 
 export function withResolvedHoming(

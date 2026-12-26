@@ -31,14 +31,14 @@ M83 ; relative extruder
 ;===== Home X, Y and Z only (one touch at the bed center) =====
 G28 ; home X and Y, then touch the bed center once to find Z0
 G29.2 S0 ; disable the old bed mesh compensation so the plane stays flat
-G1 Z15 F3000 ; raise Z to 15 mm
+G1 Z30 F3000 ; raise Z to 30 mm
 
-;===== Pause to mount the pen at the margin corner, safe height 15 mm =====
+;===== Pause to mount the pen at the margin corner, safe height 30 mm =====
 G1 X35 Y35 F6000 ; move to the front-left margin corner
 M400 U1 ; pause: mount the pen, then press Resume
 
 ;===== Keep the drawing height calibration (+0.5 mm) =====
-G92 Z9.9 ; equivalent to G92 Z-0.1 at a height of Z15
+G92 Z24.9 ; equivalent to G92 Z-0.1 at a height of Z30
 G1 Z5 F3000 ; lower to the ready position (the pen tip still hovers safely above the paper)`,
   endGcode: `;===== Bambu Lab A1 - Pen Plotter End G-code (no stray marks at the end) =====
 M400 ; wait until all drawing moves have fully stopped

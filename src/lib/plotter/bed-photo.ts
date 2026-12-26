@@ -1,5 +1,6 @@
 import { tr } from "@/lib/i18n";
 import { warpQuadToRect, type Quad, type RgbaImage } from "./homography";
+import { rasterImageBlob } from "./image-file";
 
 export const DEFAULT_BED_PHOTO_OPACITY = 0.45;
 export const BED_PHOTO_MAX_DIM = 1400;
@@ -139,7 +140,7 @@ export async function loadColorImage(file: Blob, maxDim = BED_PHOTO_MAX_DIM): Pr
   if (typeof createImageBitmap !== "function") {
     throw new Error(tr("Canvas is not available in this browser."));
   }
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await createImageBitmap(await rasterImageBlob(file));
   const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(2, Math.round(bitmap.width * scale));
   const height = Math.max(2, Math.round(bitmap.height * scale));

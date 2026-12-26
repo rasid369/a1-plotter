@@ -49,7 +49,7 @@ export function generateZCalibrationGcode(
     w: AREA_RADIUS * 2,
     h: AREA_RADIUS * 2,
   };
-  const homed = withResolvedHoming({ ...machine, bedLeveling: false }, area);
+  const homed = withResolvedHoming({ ...machine, bedLeveling: false, customProbe: false }, area);
   const startGcode = homed.startGcode.replace(/^[ \t]*M400[ \t]+U1\b.*\r?\n?/gm, "");
   const base = generatePlotterGcode([], { ...homed, startGcode }, {
     sourceName: "Z calibration",

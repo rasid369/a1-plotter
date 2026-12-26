@@ -76,6 +76,7 @@ type Drag =
   | { type: "measure"; a: Point }
   | { type: "shape"; start: Point }
   | { type: "text"; start: Point }
+  | { type: "probe" }
   | null;
 
 type Preview = {
@@ -107,6 +108,8 @@ type Props = {
   penTips: Record<string, number>;
   /** Height of the strip at the top of the bed the pen cannot reach, mm. */
   unreachableMm: number;
+  customProbe: { x: number; y: number } | null;
+  onCustomProbe?: (point: { x: number; y: number }) => void;
   lockRatio: boolean;
   onSelect: (ids: string[]) => void;
   onCheckpoint: () => void;
@@ -138,6 +141,8 @@ export function CanvasEditor({
   penColors,
   penTips,
   unreachableMm,
+  customProbe,
+  onCustomProbe,
   lockRatio,
   onSelect,
   onCheckpoint,
@@ -355,6 +360,14 @@ export function CanvasEditor({
       return;
     }
     if (e.button !== 0) return;
+
+    if (customProbe && onCustomProbe) {
+      const tol = 10 / view.k;
+      if (Math.hypot(mm.x - customProbe.x, mm.y - customProbe.y) <= tol) {
+        drag.current = { type: "probe" };
+        return;
+      }
+    }
 
     if (tool === "polyline") {
       addPolyPoint(mm);
@@ -585,6 +598,13 @@ export function CanvasEditor({
       case "text":
         setPreview({ textBox: { a: d.start, b: mm } });
         break;
+
+      case "probe":
+        onCustomProbe?.({
+          x: Math.min(machine.bedWidth, Math.max(0, mm.x)),
+          y: Math.min(machine.bedHeight, Math.max(0, mm.y)),
+        });
+        break;
     }
   }
 
@@ -757,6 +777,38 @@ export function CanvasEditor({
           <g style={{ "--view-k": k } as CSSProperties}>
             <ObjectsLayer objects={objects} dim={!!simulation} penColors={penColors} penTips={penTips} />
           </g>
+
+          {customProbe && (
+            <g pointerEvents="none">
+              <circle
+                cx={customProbe.x}
+                cy={customProbe.y}
+                r={4.5}
+                fill="rgba(56,189,248,0.18)"
+                stroke="#38bdf8"
+                strokeWidth={1.4}
+                vectorEffect="non-scaling-stroke"
+              />
+              <line
+                x1={customProbe.x - 7}
+                y1={customProbe.y}
+                x2={customProbe.x + 7}
+                y2={customProbe.y}
+                stroke="#38bdf8"
+                strokeWidth={1.2}
+                vectorEffect="non-scaling-stroke"
+              />
+              <line
+                x1={customProbe.x}
+                y1={customProbe.y - 7}
+                x2={customProbe.x}
+                y2={customProbe.y + 7}
+                stroke="#38bdf8"
+                strokeWidth={1.2}
+                vectorEffect="non-scaling-stroke"
+              />
+            </g>
+          )}
 
           {preview.guides?.x !== undefined && (
             <line x1={preview.guides.x} y1={-5} x2={preview.guides.x} y2={bh + 5} stroke="#f472b6" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />

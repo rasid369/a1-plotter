@@ -8,6 +8,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { LoaderCircle, Maximize, Minus, Plus } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { loadColorImage, rectifyBedPhoto } from "@/lib/plotter/bed-photo";
 import {
@@ -36,18 +37,38 @@ const CORNER_KEYS = [
 ] as const;
 
 const HIT_PX = 22;
-const LOUPE = 112;
+const LOUPE = 350;
 const LOUPE_ZOOM = 3;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 8;
 
-function measureLayout(box: DOMRect, imgW: number, imgH: number): Omit<Layout, "ww" | "wh"> {
-  const scale = Math.min(box.width / imgW, box.height / imgH);
-  const dw = imgW * scale;
-  const dh = imgH * scale;
+function fitLayout(
+  wrapW: number,
+  wrapH: number,
+  imgW: number,
+  imgH: number,
+  zoom: number,
+  pan: Point,
+): Layout {
+  const fit = Math.min(wrapW / imgW, wrapH / imgH);
+  const dw = imgW * fit * zoom;
+  const dh = imgH * fit * zoom;
   return {
-    ox: (box.width - dw) / 2,
-    oy: (box.height - dh) / 2,
+    ox: (wrapW - dw) / 2 + pan.x,
+    oy: (wrapH - dh) / 2 + pan.y,
     dw,
     dh,
+    ww: wrapW,
+    wh: wrapH,
+  };
+}
+
+function clampPan(pan: Point, wrapW: number, wrapH: number, dw: number, dh: number): Point {
+  const maxX = Math.max(0, (dw - wrapW) / 2 + 24);
+  const maxY = Math.max(0, (dh - wrapH) / 2 + 24);
+  return {
+    x: Math.min(maxX, Math.max(-maxX, pan.x)),
+    y: Math.min(maxY, Math.max(-maxY, pan.y)),
   };
 }
 
@@ -123,6 +144,10 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [layout, setLayout] = useState<Layout | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
+  const photoLoading = !error && !(url && src);
+  const panDrag = useRef<{ x: number; y: number; pan: Point; moved: boolean } | null>(null);
 
   const corners = useMemo(
     () => CORNER_KEYS.map((key) => t(key)),
@@ -186,27 +211,57 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
 
   useLayoutEffect(() => {
     const wrap = wrapRef.current;
-    const img = imgRef.current;
-    if (!wrap || !img || !src) return;
+    if (!wrap || !src) return;
     const update = () => {
       const wrapBox = wrap.getBoundingClientRect();
-      const imgBox = img.getBoundingClientRect();
-      const inner = measureLayout(imgBox, src.width, src.height);
-      setLayout({
-        ox: imgBox.left - wrapBox.left + inner.ox,
-        oy: imgBox.top - wrapBox.top + inner.oy,
-        dw: inner.dw,
-        dh: inner.dh,
-        ww: wrapBox.width,
-        wh: wrapBox.height,
-      });
+      const next = fitLayout(wrapBox.width, wrapBox.height, src.width, src.height, zoom, pan);
+      const clamped = clampPan(pan, next.ww, next.wh, next.dw, next.dh);
+      if (clamped.x !== pan.x || clamped.y !== pan.y) {
+        setPan(clamped);
+        return;
+      }
+      setLayout(next);
     };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(wrap);
-    observer.observe(img);
     return () => observer.disconnect();
-  }, [src, url]);
+  }, [src, url, zoom, pan]);
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap || !src) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const box = wrap.getBoundingClientRect();
+      const cx = e.clientX - box.left;
+      const cy = e.clientY - box.top;
+      setZoom((prev) => {
+        const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, prev * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+        if (next === prev) return prev;
+        const before = fitLayout(box.width, box.height, src.width, src.height, prev, pan);
+        const after = fitLayout(box.width, box.height, src.width, src.height, next, pan);
+        const ix = (cx - before.ox) / before.dw;
+        const iy = (cy - before.oy) / before.dh;
+        setPan(
+          clampPan(
+            {
+              x: cx - ix * after.dw - (box.width - after.dw) / 2,
+              y: cy - iy * after.dh - (box.height - after.dh) / 2,
+            },
+            box.width,
+            box.height,
+            after.dw,
+            after.dh,
+          ),
+        );
+        if (next === MIN_ZOOM) setPan({ x: 0, y: 0 });
+        return next;
+      });
+    };
+    wrap.addEventListener("wheel", onWheel, { passive: false });
+    return () => wrap.removeEventListener("wheel", onWheel);
+  }, [src, pan]);
 
   useEffect(() => {
     const quad = asQuad(points);
@@ -229,8 +284,10 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
     if (!ctx || !img) return;
     const p = points[drag];
     if (!p) return;
-    canvas.width = LOUPE;
-    canvas.height = LOUPE;
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    canvas.width = Math.round(LOUPE * dpr);
+    canvas.height = Math.round(LOUPE * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, LOUPE, LOUPE);
@@ -240,10 +297,10 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
     ctx.strokeStyle = "#5eead4";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(LOUPE / 2, 8);
-    ctx.lineTo(LOUPE / 2, LOUPE - 8);
-    ctx.moveTo(8, LOUPE / 2);
-    ctx.lineTo(LOUPE - 8, LOUPE / 2);
+    ctx.moveTo(LOUPE / 2, 10);
+    ctx.lineTo(LOUPE / 2, LOUPE - 10);
+    ctx.moveTo(10, LOUPE / 2);
+    ctx.lineTo(LOUPE - 10, LOUPE / 2);
     ctx.stroke();
   }, [src, url, drag, points]);
 
@@ -268,6 +325,37 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
   const hitIndex = (px: number, py: number) =>
     screenPoints.findIndex((q) => Math.hypot(q.x - px, q.y - py) <= HIT_PX);
 
+  const zoomBy = (factor: number) => {
+    const wrap = wrapRef.current;
+    if (!wrap || !src) return;
+    const box = wrap.getBoundingClientRect();
+    setZoom((prev) => {
+      const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, prev * factor));
+      if (next === MIN_ZOOM) setPan({ x: 0, y: 0 });
+      else {
+        const before = fitLayout(box.width, box.height, src.width, src.height, prev, pan);
+        const after = fitLayout(box.width, box.height, src.width, src.height, next, pan);
+        const cx = box.width / 2;
+        const cy = box.height / 2;
+        const ix = (cx - before.ox) / before.dw;
+        const iy = (cy - before.oy) / before.dh;
+        setPan(
+          clampPan(
+            {
+              x: cx - ix * after.dw - (box.width - after.dw) / 2,
+              y: cy - iy * after.dh - (box.height - after.dh) / 2,
+            },
+            box.width,
+            box.height,
+            after.dw,
+            after.dh,
+          ),
+        );
+      }
+      return next;
+    });
+  };
+
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!src || !layout) return;
     const box = wrapRef.current?.getBoundingClientRect();
@@ -275,20 +363,41 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
     const px = e.clientX - box.left;
     const py = e.clientY - box.top;
     const hit = hitIndex(px, py);
-    const index = hit >= 0 ? hit : active;
-    setActive(index);
-    setDrag(index);
     e.currentTarget.setPointerCapture(e.pointerId);
-    if (hit < 0) {
-      moveCorner(index, clientToImage(e.clientX, e.clientY, box, layout, src.width, src.height));
+    if (hit >= 0) {
+      setActive(hit);
+      setDrag(hit);
+      panDrag.current = null;
+      return;
     }
+    panDrag.current = { x: e.clientX, y: e.clientY, pan, moved: false };
   };
 
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (drag === null || !src || !layout) return;
+    if (!src || !layout) return;
     const box = wrapRef.current?.getBoundingClientRect();
     if (!box) return;
-    moveCorner(drag, clientToImage(e.clientX, e.clientY, box, layout, src.width, src.height));
+    if (drag !== null) {
+      moveCorner(drag, clientToImage(e.clientX, e.clientY, box, layout, src.width, src.height));
+      return;
+    }
+    const start = panDrag.current;
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (!start.moved && Math.hypot(dx, dy) < 4) return;
+    start.moved = true;
+    setPan(clampPan({ x: start.pan.x + dx, y: start.pan.y + dy }, layout.ww, layout.wh, layout.dw, layout.dh));
+  };
+
+  const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const start = panDrag.current;
+    panDrag.current = null;
+    setDrag(null);
+    if (!start || start.moved || !src || !layout) return;
+    const box = wrapRef.current?.getBoundingClientRect();
+    if (!box) return;
+    moveCorner(active, clientToImage(e.clientX, e.clientY, box, layout, src.width, src.height));
   };
 
   const apply = () => {
@@ -325,6 +434,7 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
       <div
         role="dialog"
         aria-modal="true"
+        aria-busy={photoLoading}
         aria-label={t("Align bed photo")}
         className="flex max-h-[92vh] w-full max-w-5xl flex-col gap-3 rounded-2xl border border-[var(--editor-line-strong)] bg-[var(--editor-panel)] p-4 shadow-2xl"
       >
@@ -367,7 +477,7 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {corners.map((label, i) => (
             <button
               key={label}
@@ -388,21 +498,38 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
           <div
             ref={wrapRef}
             tabIndex={0}
-            className="relative min-h-48 touch-none overflow-hidden rounded-xl border border-[var(--editor-line)] bg-black outline-none focus-visible:ring-2 focus-visible:ring-[var(--editor-accent)]"
+            className="relative h-[58vh] min-h-48 touch-none overflow-hidden rounded-xl border border-[var(--editor-line)] bg-black outline-none focus-visible:ring-2 focus-visible:ring-[var(--editor-accent)]"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
-            onPointerUp={() => setDrag(null)}
-            onPointerCancel={() => setDrag(null)}
+            onPointerUp={onPointerUp}
+            onPointerCancel={() => {
+              panDrag.current = null;
+              setDrag(null);
+            }}
           >
+            {photoLoading && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 text-[var(--editor-muted)]"
+              >
+                <LoaderCircle className="size-6 animate-spin text-[var(--editor-accent)]" />
+                <span className="text-xs">{t("Loading...")}</span>
+              </div>
+            )}
             {url && src && (
               <>
-                {/* Preview of the uploaded photo while the user marks the bed corners. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                
                 <img
                   ref={imgRef}
                   src={url}
                   alt=""
-                  className="mx-auto block max-h-[58vh] w-full object-contain"
+                  className="absolute max-w-none"
+                  style={
+                    layout
+                      ? { left: layout.ox, top: layout.oy, width: layout.dw, height: layout.dh }
+                      : { visibility: "hidden" }
+                  }
                   draggable={false}
                 />
                 {layout && screenPoints.length === 4 && (
@@ -459,12 +586,52 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
                     ref={loupeRef}
                     width={LOUPE}
                     height={LOUPE}
-                    className={`pointer-events-none absolute top-3 size-28 rounded-full border-2 border-[#5eead4] shadow-lg ${
+                    className={`pointer-events-none absolute top-3 size-[208px] rounded-full border-2 border-[#5eead4] shadow-lg ${
                       loupeSide === "left" ? "left-3" : "right-3"
                     }`}
                   />
                 )}
               </>
+            )}
+            {url && src && (
+            <div
+              className="absolute bottom-3 left-3 z-10 flex flex-col overflow-hidden rounded-lg border border-[var(--editor-line-strong)] bg-[var(--editor-panel)]/90 shadow-lg"
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                title={t("Zoom in")}
+                aria-label={t("Zoom in")}
+                disabled={zoom >= MAX_ZOOM}
+                onClick={() => zoomBy(1.25)}
+                className="flex size-8 items-center justify-center text-[var(--editor-muted)] hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)] disabled:opacity-35"
+              >
+                <Plus className="size-4" />
+              </button>
+              <button
+                type="button"
+                title={t("Zoom out")}
+                aria-label={t("Zoom out")}
+                disabled={zoom <= MIN_ZOOM}
+                onClick={() => zoomBy(1 / 1.25)}
+                className="flex size-8 items-center justify-center text-[var(--editor-muted)] hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)] disabled:opacity-35"
+              >
+                <Minus className="size-4" />
+              </button>
+              <button
+                type="button"
+                title={t("Fit photo")}
+                aria-label={t("Fit photo")}
+                disabled={zoom === 1 && pan.x === 0 && pan.y === 0}
+                onClick={() => {
+                  setZoom(1);
+                  setPan({ x: 0, y: 0 });
+                }}
+                className="flex size-8 items-center justify-center text-[var(--editor-muted)] hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)] disabled:opacity-35"
+              >
+                <Maximize className="size-4" />
+              </button>
+            </div>
             )}
           </div>
 
@@ -472,17 +639,16 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
             <span className="text-[11px] text-[var(--editor-muted)]">{t("Top-down preview")}</span>
             <div className="overflow-hidden rounded-lg border border-[var(--editor-line)] bg-black">
               {preview ? (
-                // Flattened bed preview while the corners are adjusted.
-                // eslint-disable-next-line @next/next/no-img-element
+               
                 <img src={preview} alt="" className="block aspect-square w-full object-cover" />
               ) : (
                 <div className="flex aspect-square items-center justify-center px-2 text-center text-[11px] text-[var(--editor-muted)]">
-                  {t("Adjust the corners to see the flattened bed.")}
+                  {photoLoading ? t("Loading...") : t("Adjust the corners to see the flattened bed.")}
                 </div>
               )}
             </div>
             <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
-              {t("Arrow keys nudge the selected corner. Hold Shift for a larger step.")}
+              {t("Scroll to zoom. Drag the photo to pan. Arrow keys nudge the selected corner. Hold Shift for a larger step.")}
             </p>
           </aside>
         </div>

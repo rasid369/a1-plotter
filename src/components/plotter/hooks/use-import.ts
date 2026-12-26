@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, type RefObject } from "react";
+import { useCallback, useState, type RefObject } from "react";
 import {
   createCalibrationObject,
   createFreehandObject,
@@ -10,6 +10,7 @@ import {
   createTraceObject,
   newId,
 } from "@/lib/plotter/document";
+import { isSupportedRasterImage } from "@/lib/plotter/image-file";
 import { importProjectText } from "@/lib/plotter/project-library";
 import {
   DEFAULT_TRACE_SETTINGS,
@@ -37,9 +38,9 @@ type Options = {
   switchProject: (id: string) => Promise<void>;
 };
 
-/** Creating objects: file import (SVG, STL, images, projects), drawn shapes and calibration patterns. */
 export function useImport({ addObject, setTab, latest, showToast, switchProject }: Options) {
   const t = useT();
+  const [importing, setImporting] = useState(false);
 
   const addAndShow = useCallback(
     (obj: PlotObject) => {
@@ -51,58 +52,60 @@ export function useImport({ addObject, setTab, latest, showToast, switchProject 
 
   const importFiles = useCallback(
     async (files: FileList | File[]) => {
-      for (const file of Array.from(files)) {
-        const lower = file.name.toLowerCase();
-        const base = file.name.replace(/\.[^.]+$/, "");
-        const m = latest.current.machine;
-        try {
-          if (lower.endsWith(".svg")) {
-            const { parseSvgText } = await import("@/lib/plotter/parse-svg");
-            const paths = parseSvgText(await file.text());
-            if (!paths.length)
-              throw new Error(t("The SVG contains no drawable lines."));
-            addAndShow(createImportObject(base, "svg", paths, m));
-          } else if (lower.endsWith(".stl")) {
-            const { parseStlBuffer } = await import("@/lib/plotter/parse-stl");
-            const paths = parseStlBuffer(await file.arrayBuffer());
-            if (!paths.length) throw new Error(t("The STL produced no lines."));
-            addAndShow(createImportObject(base, "stl", paths, m));
-          } else if (
-            /\.(png|jpe?g|webp|gif|bmp)$/.test(lower) ||
-            file.type.startsWith("image/")
-          ) {
-            const img = await loadGrayImage(file);
-            const imageId = newId();
-            storeImage(imageId, img);
-            const paths = await tracePathsAsync(
-              `import-${imageId}`,
-              imageId,
-              DEFAULT_TRACE_SETTINGS,
-            );
-            if (!paths?.length) {
+      setImporting(true);
+      try {
+        for (const file of Array.from(files)) {
+          const lower = file.name.toLowerCase();
+          const base = file.name.replace(/\.[^.]+$/, "");
+          const m = latest.current.machine;
+          try {
+            if (lower.endsWith(".svg")) {
+              const { parseSvgText } = await import("@/lib/plotter/parse-svg");
+              const paths = parseSvgText(await file.text());
+              if (!paths.length)
+                throw new Error(t("The SVG contains no drawable lines."));
+              addAndShow(createImportObject(base, "svg", paths, m));
+            } else if (lower.endsWith(".stl")) {
+              const { parseStlBuffer } = await import("@/lib/plotter/parse-stl");
+              const paths = parseStlBuffer(await file.arrayBuffer());
+              if (!paths.length) throw new Error(t("The STL produced no lines."));
+              addAndShow(createImportObject(base, "stl", paths, m));
+            } else if (isSupportedRasterImage(file)) {
+              const img = await loadGrayImage(file);
+              const imageId = newId();
+              storeImage(imageId, img);
+              const paths = await tracePathsAsync(
+                `import-${imageId}`,
+                imageId,
+                DEFAULT_TRACE_SETTINGS,
+              );
+              if (!paths?.length) {
+                throw new Error(
+                  t("No contours detected. Try an image with higher contrast."),
+                );
+              }
+              addAndShow(createTraceObject(base, imageId, paths, m));
+              showToast(
+                "info",
+                t("Image traced. Adjust the threshold and mode in the right panel."),
+              );
+            } else if (lower.endsWith(".json")) {
+              const id = await importProjectText(await file.text());
+              await switchProject(id);
+            } else {
               throw new Error(
-                t("No contours detected. Try an image with higher contrast."),
+                t("Unsupported format. Use SVG, STL, PNG/JPG/HEIC, or a project .json."),
               );
             }
-            addAndShow(createTraceObject(base, imageId, paths, m));
+          } catch (err) {
             showToast(
-              "info",
-              t("Image traced. Adjust the threshold and mode in the right panel."),
-            );
-          } else if (lower.endsWith(".json")) {
-            const id = await importProjectText(await file.text());
-            await switchProject(id);
-          } else {
-            throw new Error(
-              t("Unsupported format. Use SVG, STL, PNG/JPG, or a project .json."),
+              "error",
+              `${file.name}: ${err instanceof Error ? err.message : String(err)}`,
             );
           }
-        } catch (err) {
-          showToast(
-            "error",
-            `${file.name}: ${err instanceof Error ? err.message : String(err)}`,
-          );
         }
+      } finally {
+        setImporting(false);
       }
     },
     [addAndShow, switchProject, showToast, latest, t],
@@ -136,5 +139,5 @@ export function useImport({ addObject, setTab, latest, showToast, switchProject 
     [addAndShow, showToast, latest, t],
   );
 
-  return { importFiles, onCreateText, onCreateShape, onStroke, addCalibration };
+  return { importFiles, importing, onCreateText, onCreateShape, onStroke, addCalibration };
 }

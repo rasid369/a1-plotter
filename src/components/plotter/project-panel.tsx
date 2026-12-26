@@ -9,6 +9,7 @@ import {
   storeBedPhoto,
 } from "@/lib/plotter/bed-photo";
 import { newId } from "@/lib/plotter/document";
+import { IMAGE_FILE_ACCEPT, isSupportedRasterImage } from "@/lib/plotter/image-file";
 import { A1_MAX_SPEED } from "@/lib/plotter/defaults";
 import { clampPasses, MAX_PASSES } from "@/lib/plotter/passes";
 import {
@@ -78,11 +79,8 @@ export function PaperSection({
 
   const pickPhoto = (file: File | undefined) => {
     if (!file) return;
-    const name = file.name.toLowerCase();
-    const okType =
-      file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp)$/.test(name);
-    if (!okType) {
-      setPhotoError(t("Use a JPG, PNG or WebP photo of the bed."));
+    if (!isSupportedRasterImage(file)) {
+      setPhotoError(t("Use a JPG, PNG, WebP or HEIC photo of the bed."));
       return;
     }
     setPhotoError(null);
@@ -237,7 +235,7 @@ export function PaperSection({
         <input
           ref={fileRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif,image/bmp"
+          accept={IMAGE_FILE_ACCEPT}
           className="hidden"
           onChange={(e) => {
             pickPhoto(e.target.files?.[0]);

@@ -1,4 +1,5 @@
 import { tr } from "@/lib/i18n";
+import { rasterImageBlob } from "./image-file";
 import {
   DEFAULT_TRACE_SETTINGS,
   TRACE_BASE_MM,
@@ -177,7 +178,7 @@ export async function ensureImage(id: string): Promise<GrayImage | undefined> {
 }
 
 export async function loadGrayImage(file: Blob, maxDim = WORK_MAX_DIM): Promise<GrayImage> {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await createImageBitmap(await rasterImageBlob(file));
   const scale = Math.min(2, maxDim / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(2, Math.round(bitmap.width * scale));
   const height = Math.max(2, Math.round(bitmap.height * scale));
