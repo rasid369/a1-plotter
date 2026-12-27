@@ -11,6 +11,10 @@ const DEG = Math.PI / 180;
 export type AdvModifierTool = {
   id: string;
   label: string;
+  /** Short plain-English explanation shown below the selector. */
+  description?: string;
+  /** One-click parameter presets for common outcomes. */
+  presets?: Array<{ id: string; label: string; values: Partial<ParamValues> }>;
   params: ParamSpec[];
   /** "each": every selected object on its own. "pair": the first two selected objects. */
   input: "each" | "pair";
@@ -95,6 +99,12 @@ function joinNear(paths: Polyline[], tol: number): Polyline[] | null {
 const lineEdit: AdvModifierTool = {
   id: "line-edit",
   label: "Line Edit",
+  description: "Clean up, smooth, join, or add a hand-drawn jitter to existing lines.",
+  presets: [
+    { id: "clean", label: "Clean up", values: { op: "simplify", amount: 0.25 } },
+    { id: "smooth", label: "Smooth", values: { op: "smooth", amount: 2 } },
+    { id: "sketch", label: "Sketchy", values: { op: "jitter", amount: 0.45 } },
+  ],
   input: "each",
   params: [
     { id: "op", label: "Operation", type: "select", default: "simplify", options: [
@@ -140,6 +150,12 @@ const lineEdit: AdvModifierTool = {
 const hatch: AdvModifierTool = {
   id: "hatch",
   label: "Hatch",
+  description: "Artistic hatching inside closed shapes with optional outline.",
+  presets: [
+    { id: "fine", label: "Fine 45°", values: { kind: "lines", spacing: 0.8, angle: 45, outline: true } },
+    { id: "cross", label: "Crosshatch", values: { kind: "grid", spacing: 1.4, angle: 45, outline: true } },
+    { id: "spiral", label: "Spiral", values: { kind: "spiral", spacing: 1.5, angle: 0, outline: false } },
+  ],
   tipParam: "spacing",
   input: "each",
   params: [
@@ -171,6 +187,12 @@ const hatch: AdvModifierTool = {
 const underlay: AdvModifierTool = {
   id: "underlay",
   label: "Underlay / Overlay",
+  description: "Adds concentric halo rings behind or inside a shape.",
+  presets: [
+    { id: "halo", label: "Soft halo", values: { direction: "out", distance: 1.2, count: 3, fill: false } },
+    { id: "echo", label: "Dense echo", values: { direction: "out", distance: 0.8, count: 6, fill: false } },
+    { id: "inset", label: "Inset rings", values: { direction: "in", distance: 1.2, count: 3, fill: false } },
+  ],
   tipParam: "distance",
   input: "each",
   layer: "under",
@@ -220,6 +242,11 @@ function resampleRing(path: Polyline, n: number): Polyline {
 const morph: AdvModifierTool = {
   id: "morph",
   label: "Morph / Loft",
+  description: "Blends between two selected paths with smooth in-between steps.",
+  presets: [
+    { id: "clean", label: "8 steps", values: { steps: 8, ends: true } },
+    { id: "dense", label: "20 steps", values: { steps: 20, ends: true } },
+  ],
   input: "pair",
   params: [
     { id: "steps", label: "In-between steps", type: "number", default: 12, min: 1, max: 100, step: 1 },
@@ -247,6 +274,12 @@ const morph: AdvModifierTool = {
 const anamorph: AdvModifierTool = {
   id: "anamorph",
   label: "Anamorph",
+  description: "Warps artwork into a curved arc, polar ring, or perspective tilt.",
+  presets: [
+    { id: "mirror", label: "Cylinder arc", values: { mode: "cylinder", arc: 180, inner: 0.3, taper: 0.5 } },
+    { id: "ring", label: "Polar ring", values: { mode: "polar", arc: 360, inner: 0.35, taper: 0.5 } },
+    { id: "tilt", label: "Perspective", values: { mode: "perspective", arc: 180, inner: 0.3, taper: 0.55 } },
+  ],
   input: "each",
   params: [
     { id: "mode", label: "Type", type: "select", default: "cylinder", options: [
@@ -290,6 +323,11 @@ const anamorph: AdvModifierTool = {
 const shatter: AdvModifierTool = {
   id: "shatter",
   label: "Shatter",
+  description: "Splits lines into grid tiles and scatters them outward.",
+  presets: [
+    { id: "subtle", label: "Gentle crack", values: { cols: 5, rows: 5, spread: 2.5, rotate: 8, explode: true } },
+    { id: "burst", label: "Explode", values: { cols: 8, rows: 8, spread: 8, rotate: 28, explode: true } },
+  ],
   input: "each",
   params: [
     { id: "cols", label: "Fragment columns", type: "number", default: 6, min: 1, max: 30, step: 1 },
@@ -367,6 +405,11 @@ const shatter: AdvModifierTool = {
 const droop: AdvModifierTool = {
   id: "droop",
   label: "Droop",
+  description: "Pulls upper paths downward as if affected by gravity.",
+  presets: [
+    { id: "subtle", label: "Subtle", values: { amount: 6, power: 1.5, sag: true } },
+    { id: "heavy", label: "Heavy", values: { amount: 22, power: 1.8, sag: true } },
+  ],
   input: "each",
   params: [
     { id: "amount", label: "Drop amount", type: "number", default: 10, min: 0, max: 100, step: 0.5, digits: 1, suffix: "mm" },
@@ -392,8 +435,80 @@ const droop: AdvModifierTool = {
   },
 };
 
+function pathKey(path: Polyline): string {
+  const a = path[0];
+  const b = path[path.length - 1];
+  const lo = path[Math.floor((path.length - 1) / 2)];
+  const hi = path[Math.ceil((path.length - 1) / 2)];
+  const mx = (lo.x + hi.x) * 0.5;
+  const my = (lo.y + hi.y) * 0.5;
+  const p1 = `${Math.round(a.x * 5)},${Math.round(a.y * 5)}`;
+  const p2 = `${Math.round(b.x * 5)},${Math.round(b.y * 5)}`;
+  const pm = `${Math.round(mx * 5)},${Math.round(my * 5)}`;
+  return p1 < p2 ? `${p1}|${pm}|${p2}|${path.length}` : `${p2}|${pm}|${p1}|${path.length}`;
+}
+
+const lineFilter: AdvModifierTool = {
+  id: "line-filter",
+  label: "Filter",
+  description: "Remove tiny specks, drop duplicate overlapping lines, or thin dense plots.",
+  presets: [
+    {
+      id: "dedupe",
+      label: "Clean & dedupe",
+      values: { minLength: 0.6, maxLength: 0, keepEvery: 1, keepPercent: 100, dropDuplicates: true },
+    },
+    {
+      id: "thin-half",
+      label: "Thin 50%",
+      values: { minLength: 0.5, maxLength: 0, keepEvery: 2, keepPercent: 100, dropDuplicates: true },
+    },
+    {
+      id: "organic-drop",
+      label: "Organic fade",
+      values: { minLength: 0.5, maxLength: 0, keepEvery: 1, keepPercent: 65, dropDuplicates: false },
+    },
+  ],
+  input: "each",
+  params: [
+    { id: "minLength", label: "Min length", hint: "Drops paths shorter than this (0 = off).", type: "number", default: 0.6, min: 0, max: 200, step: 0.2, digits: 1, suffix: "mm" },
+    { id: "maxLength", label: "Max length", hint: "Drops paths longer than this (0 = no limit).", type: "number", default: 0, min: 0, max: 2000, step: 5, digits: 0, suffix: "mm" },
+    { id: "keepEvery", label: "Keep every Nth", type: "number", default: 1, min: 1, max: 20, step: 1, advanced: true },
+    { id: "keepPercent", label: "Random keep", type: "number", default: 100, min: 5, max: 100, step: 5, suffix: "%", advanced: true },
+    { id: "dropDuplicates", label: "Drop duplicate lines", hint: "Removes overlapping identical lines so the pen does not re-draw them.", type: "toggle", default: true },
+    { ...seed(), advanced: true },
+  ],
+  run: ([paths], p) => {
+    const minL = num(p, "minLength");
+    const maxL = num(p, "maxLength");
+    const stride = Math.max(1, Math.round(num(p, "keepEvery")));
+    const pct = Math.max(0, Math.min(100, num(p, "keepPercent"))) / 100;
+    const dedupe = bool(p, "dropDuplicates");
+    const rng = makeRng(num(p, "seed"));
+    const seen = new Set<string>();
+    const out: Polyline[] = [];
+    let idx = 0;
+    for (const path of paths) {
+      if (path.length < 2) continue;
+      const len = pathLength(path);
+      if (minL > 0 && len < minL) continue;
+      if (maxL > 0 && len > maxL) continue;
+      if (dedupe) {
+        const key = pathKey(path);
+        if (seen.has(key)) continue;
+        seen.add(key);
+      }
+      if (idx++ % stride !== 0) continue;
+      if (pct < 1 && rng() > pct) continue;
+      out.push(path);
+    }
+    return out;
+  },
+};
+
 export const ADV_MODIFIERS: AdvModifierTool[] = [
   lineEdit,
+  lineFilter,
   hatch,
   underlay,
   morph,

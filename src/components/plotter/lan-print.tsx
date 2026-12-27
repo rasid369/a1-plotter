@@ -23,13 +23,20 @@ type Status = {
   hmsCount: number;
 };
 
+export type LanResumeInfo = {
+  path: number;
+  total: number;
+  penOrder: Array<{ id: string; name: string; color: string }>;
+};
+
 type Props = {
   printer: PrinterPrefs;
   onPrinter: (p: PrinterPrefs) => void;
-  gcode: string;
+  getGcode: () => string;
   baseName: string;
   bedWidth: number;
   empty: boolean;
+  resumeInfo?: LanResumeInfo | null;
 };
 
 const inputClass =
@@ -65,7 +72,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data;
 }
 
-function LanPrintBody({ printer, onPrinter, gcode, baseName, bedWidth, empty }: Props) {
+function LanPrintBody({ printer, onPrinter, getGcode, baseName, bedWidth, empty, resumeInfo }: Props) {
   const t = useT();
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState<null | "test" | "send" | "control">(null);
@@ -124,7 +131,7 @@ function LanPrintBody({ printer, onPrinter, gcode, baseName, bedWidth, empty }: 
         action: "send",
         ...conn,
         filename: `${baseName}-a1-plotter`,
-        gcode,
+        gcode: getGcode(),
         format,
         bedWidth,
       });
@@ -189,6 +196,49 @@ function LanPrintBody({ printer, onPrinter, gcode, baseName, bedWidth, empty }: 
 
   return (
     <div className="space-y-3">
+      {resumeInfo && (
+        <div className="space-y-2 rounded-lg border border-[var(--editor-accent)]/40 bg-[var(--editor-accent-dim)] px-2.5 py-2 text-xs leading-relaxed text-[var(--editor-text)]">
+          <p className="font-medium text-[var(--editor-accent)]">
+            {t("Resuming from path {n} of {total}", {
+              n: resumeInfo.path,
+              total: resumeInfo.total,
+            })}
+          </p>
+          {resumeInfo.penOrder[0] && (
+            <p className="flex items-center gap-1.5 text-[var(--editor-muted)]">
+              <span>{t("Starting pen:")}</span>
+              <span
+                className="size-2.5 shrink-0 rounded-full border border-white/20"
+                style={{ backgroundColor: resumeInfo.penOrder[0].color }}
+              />
+              <span className="font-medium text-[var(--editor-text)]">
+                {t(resumeInfo.penOrder[0].name)}
+              </span>
+            </p>
+          )}
+          {resumeInfo.penOrder.length > 1 && (
+            <div className="border-t border-[var(--editor-accent)]/25 pt-1.5">
+              <p className="font-medium text-[var(--editor-text)]">
+                {t("Pen order (the printer pauses at each change)")}
+              </p>
+              <ol className="mt-1 space-y-1">
+                {resumeInfo.penOrder.map((p, i) => (
+                  <li key={p.id} className="flex items-center gap-2 text-[var(--editor-muted)]">
+                    <span className="flex size-4 shrink-0 items-center justify-center rounded-full border border-[var(--editor-line-strong)] text-[10px] font-semibold text-[var(--editor-text)]">
+                      {i + 1}
+                    </span>
+                    <span
+                      className="size-2.5 shrink-0 rounded-full border border-white/20"
+                      style={{ backgroundColor: p.color }}
+                    />
+                    <span className="min-w-0 break-words text-[var(--editor-text)]">{t(p.name)}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+      )}
       <div>
         <FieldLabel htmlFor="lan-host">{t("Printer IP")}</FieldLabel>
         <input

@@ -1,5 +1,6 @@
 import data from "./hershey-data.json";
-import type { Point, Polyline, TextAlign } from "./types";
+import { humanizeGlyphStrokes } from "./handwriting";
+import type { HandwritingSettings, Point, Polyline, TextAlign } from "./types";
 
 type GlyphTuple = [string, number];
 type FontMap = Record<string, { name: string; chars: GlyphTuple[] }>;
@@ -63,6 +64,8 @@ export type HersheyTextOptions = {
   /** Line spacing multiplier. */
   lineSpacing: number;
   align: TextAlign;
+  /** Optional realistic handwriting humanizer variations. */
+  handwriting?: HandwritingSettings;
 };
 
 export type HersheyMeasureOptions = Pick<HersheyTextOptions, "font" | "size" | "letterSpacing">;
@@ -93,13 +96,17 @@ export function hersheyTextPaths(text: string, opts: HersheyTextOptions): Polyli
   const s = Math.max(0.1, opts.size) / CAP_HEIGHT;
   const lines = text.replace(/\r\n/g, "\n").split("\n");
 
-  const laidOut = lines.map((line) => {
+  const hw = opts.handwriting?.enabled ? opts.handwriting : null;
+  const laidOut = lines.map((line, lineIndex) => {
     let x = 0;
+    let wander = 0;
     const strokes: Polyline[] = [];
     let count = 0;
-    for (const ch of line) {
+    for (let ci = 0; ci < line.length; ci++) {
+      const ch = line[ci];
       if (ch === " ") {
         x += SPACE_ADVANCE * s + opts.letterSpacing;
+        wander *= 0.6;
         count++;
         continue;
       }
@@ -109,12 +116,30 @@ export function hersheyTextPaths(text: string, opts: HersheyTextOptions): Polyli
         count++;
         continue;
       }
-      for (const stroke of g.strokes) {
-        strokes.push(
-          stroke.map((p) => ({ x: x + p.x * s, y: (BASELINE - p.y) * s })),
-        );
+      const glyphAdv = g.advance * s;
+      const localStrokes = g.strokes.map((stroke) =>
+        stroke.map((p) => ({ x: p.x * s, y: (BASELINE - p.y) * s })),
+      );
+      if (hw) {
+        const res = humanizeGlyphStrokes(localStrokes, {
+          size: Math.max(0.1, opts.size),
+          advance: glyphAdv,
+          charIndex: ci,
+          lineIndex,
+          settings: hw,
+          baselineWander: wander,
+        });
+        wander = res.nextWander;
+        for (const stroke of res.strokes) {
+          strokes.push(stroke.map((p) => ({ x: x + p.x, y: p.y })));
+        }
+        x += Math.max(glyphAdv * 0.65, glyphAdv + res.advanceDelta) + opts.letterSpacing;
+      } else {
+        for (const stroke of localStrokes) {
+          strokes.push(stroke.map((p) => ({ x: x + p.x, y: p.y })));
+        }
+        x += glyphAdv + opts.letterSpacing;
       }
-      x += g.advance * s + opts.letterSpacing;
       count++;
     }
     const width = count > 0 ? Math.max(0, x - opts.letterSpacing) : 0;

@@ -36,9 +36,17 @@ export async function serializeProjectWithFonts(
   doc: PlotDocument,
   machine: PlotterMachineSettings,
 ): Promise<string> {
-  const ids = doc.objects.flatMap((o) =>
-    o.source.type === "text" ? [o.source.font] : [],
-  );
+  const ids = doc.objects.flatMap((o) => {
+    if (o.source.type === "text") return [o.source.font];
+    if (
+      o.source.type === "generator" &&
+      o.source.toolId === "letters-3d" &&
+      typeof o.source.params.font === "string"
+    ) {
+      return [o.source.params.font];
+    }
+    return [];
+  });
   return serializeProject(doc, machine, await embedUserFonts(ids));
 }
 
@@ -92,6 +100,22 @@ export function parseProject(text: string): {
     ...(isObject(data.machine) ? (data.machine as Partial<PlotterMachineSettings>) : {}),
   });
   const bedPhoto = parseBedPhoto(doc.bedPhoto);
+  const cut = isObject(doc.cut)
+    ? {
+        ...(typeof doc.cut.includeInMain === "boolean"
+          ? { includeInMain: doc.cut.includeInMain }
+          : {}),
+        ...(typeof doc.cut.downZ === "number" && Number.isFinite(doc.cut.downZ)
+          ? { downZ: doc.cut.downZ }
+          : {}),
+        ...(typeof doc.cut.speed === "number" && Number.isFinite(doc.cut.speed)
+          ? { speed: doc.cut.speed }
+          : {}),
+        ...(typeof doc.cut.passes === "number" && Number.isFinite(doc.cut.passes)
+          ? { passes: clampPasses(doc.cut.passes) }
+          : {}),
+      }
+    : undefined;
   return {
     doc: {
       name: typeof doc.name === "string" ? doc.name : tr("Project"),
@@ -104,6 +128,7 @@ export function parseProject(text: string): {
       ...(isObject(doc.repeat)
         ? { repeat: { count: clampPasses(doc.repeat.count), pause: doc.repeat.pause === true } }
         : {}),
+      ...(cut && Object.keys(cut).length > 0 ? { cut } : {}),
       ...(bedPhoto ? { bedPhoto } : {}),
     },
     machine,

@@ -23,8 +23,10 @@ export type PassBucket = { pen: Pen; paths: Polyline[]; passes?: number };
 export type JobGroup = {
   pen: Pen;
   paths: Polyline[];
-  /** Pause before this group starts, used between repeats of the whole job. */
+  /** Pause before this group starts, used between repeats or mail-merge pages. */
   pauseBefore?: boolean;
+  /** Optional LCD/comment label for `pauseBefore` (e.g. "Page 2/10: Alice"). */
+  pauseLabel?: string;
 };
 
 /**
@@ -102,4 +104,35 @@ export function maxTotalPasses(
     if (obj.visible) most = Math.max(most, effectivePasses(obj, penOf(obj, pens)));
   }
   return most * clampPasses(repeat?.count);
+}
+
+/**
+ * Drops the first `startPathIndex` drawable paths across `groups` so a plot can resume
+ * mid-job. Clears `pauseBefore` on the first remaining group so plotting starts right away.
+ */
+export function sliceJobGroups(groups: JobGroup[], startPathIndex: number): JobGroup[] {
+  const skip = Math.max(0, Math.floor(startPathIndex));
+  let skipped = 0;
+  const out: JobGroup[] = [];
+  for (const g of groups) {
+    const drawable = g.paths.filter((p) => p.length >= 2);
+    if (!drawable.length) continue;
+    if (skipped + drawable.length <= skip) {
+      skipped += drawable.length;
+      continue;
+    }
+    const offset = Math.max(0, skip - skipped);
+    skipped += offset;
+    const remaining = offset > 0 ? drawable.slice(offset) : drawable;
+    if (!remaining.length) continue;
+    const isFirst = out.length === 0;
+    out.push({
+      pen: g.pen,
+      paths: remaining,
+      ...(!isFirst && g.pauseBefore
+        ? { pauseBefore: true, ...(g.pauseLabel ? { pauseLabel: g.pauseLabel } : {}) }
+        : {}),
+    });
+  }
+  return out;
 }

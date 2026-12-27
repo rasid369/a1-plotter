@@ -3,8 +3,11 @@ import type { PlotterMachineSettings } from "./types";
 /** Bambu Lab A1 firmware limits (M203 X500 Y500 Z30), in mm/s. */
 export const A1_MAX_SPEED = { xy: 500, z: 30 } as const;
 
-/** Pen sits in front of the nozzle by this much along Y, mm. */
+/** Pen sits in front of the nozzle by this much along Y, mm (+ front, - behind). */
 export const DEFAULT_NOZZLE_DISTANCE = 32;
+
+/** Pen sits along X relative to the nozzle, mm (+ right, - left). */
+export const DEFAULT_NOZZLE_OFFSET_X = 0;
 
 /** Derived from user's Bambu Studio A1 Plotter profiles + strip.gcode sample. */
 export const DEFAULT_MACHINE: PlotterMachineSettings = {
@@ -18,6 +21,7 @@ export const DEFAULT_MACHINE: PlotterMachineSettings = {
   zHopSpeed: 30,
   nozzleOffset: true,
   nozzleDistance: DEFAULT_NOZZLE_DISTANCE,
+  nozzleOffsetX: DEFAULT_NOZZLE_OFFSET_X,
   startGcode: `;===== Bambu Lab A1 - Pen Plotter Start G-code (Z homing only, no bed leveling) =====
 G392 S0 ; disable clog detection
 M104 S0 ; make sure the nozzle heater is off (cold probing, safe for paper)

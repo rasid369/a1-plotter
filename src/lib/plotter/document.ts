@@ -9,10 +9,13 @@ import {
   placeObject,
   rawCenter,
   rebase,
+  recenterTransform,
 } from "./transform";
 import { DEFAULT_TRACE_SETTINGS } from "./trace";
 import type {
   CalibrationPattern,
+  GeneratorSource,
+  ObjectRole,
   ObjectSource,
   ObjectTransform,
   PlotDocument,
@@ -25,6 +28,21 @@ import type {
 } from "./types";
 
 export const EMPTY_DOCUMENT: PlotDocument = { name: "Untitled project", objects: [] };
+
+/** Creates a fresh empty project while preserving the current project's Machine tab settings. */
+export function createNewProjectDocument(
+  current: PlotDocument,
+  name: string,
+): PlotDocument {
+  return {
+    ...EMPTY_DOCUMENT,
+    name,
+    ...(current.paper ? { paper: { ...current.paper } } : {}),
+    ...(current.pens ? { pens: current.pens.map((p) => ({ ...p })) } : {}),
+    ...(current.hop ? { hop: { ...current.hop } } : {}),
+    ...(current.bedPhoto ? { bedPhoto: { ...current.bedPhoto } } : {}),
+  };
+}
 
 export const DEFAULT_TEXT_SOURCE: TextSource = {
   type: "text",
@@ -58,6 +76,7 @@ export function createImportObject(
   type: "svg" | "stl",
   paths: Polyline[],
   machine: PlotterMachineSettings,
+  flipY = true,
 ): PlotObject {
   const c = bedCenter(machine);
   const fit = Math.min(fitScalePercent(paths, machine), 100);
@@ -67,7 +86,38 @@ export function createImportObject(
     y: c.y,
     scaleX: fit,
     scaleY: fit,
-    flipY: true,
+    flipY,
+  });
+}
+
+/**
+ * Creates one aligned SVG PlotObject per layer, sharing one bounding box and fit scale
+ * so multi-color or multi-layer SVGs stay registered on the bed.
+ */
+export function createAlignedSvgObjects(
+  baseName: string,
+  layers: Array<{ name: string; paths: Polyline[]; penId?: string }>,
+  machine: PlotterMachineSettings,
+  flipY = true,
+): PlotObject[] {
+  const valid = layers.filter((l) => l.paths.length > 0);
+  if (!valid.length) return [];
+  const allPaths = valid.flatMap((l) => l.paths);
+  const c = bedCenter(machine);
+  const fit = Math.min(fitScalePercent(allPaths, machine), 100);
+  const baseTransform: ObjectTransform = {
+    ...DEFAULT_OBJECT_TRANSFORM,
+    x: c.x,
+    y: c.y,
+    scaleX: fit,
+    scaleY: fit,
+    flipY,
+  };
+  const baseCenter = rawCenter(allPaths);
+  return valid.map((layer) => {
+    const transform = recenterTransform(baseTransform, baseCenter, rawCenter(layer.paths));
+    const obj = make(`${baseName} — ${layer.name}`, { type: "svg" }, layer.paths, transform);
+    return layer.penId ? { ...obj, penId: layer.penId } : obj;
   });
 }
 
@@ -123,6 +173,40 @@ export function createDerivedObject(name: string, paths: Polyline[], penId?: str
   return penId ? { ...obj, penId } : obj;
 }
 
+/** Live-parametric object whose paths can be regenerated from its tool parameters. */
+export function createGeneratorObject(
+  name: string,
+  toolId: string,
+  params: Record<string, number | string | boolean>,
+  size: number,
+  paths: Polyline[],
+  opts?: { imageId?: string; role?: ObjectRole; penId?: string },
+): PlotObject {
+  const { rawPaths, transform } = rebase(paths);
+  const source: GeneratorSource = {
+    type: "generator",
+    toolId,
+    params: { ...params },
+    size,
+    ...(opts?.imageId ? { imageId: opts.imageId } : {}),
+  };
+  const obj = make(name, source, rawPaths, transform);
+  return {
+    ...obj,
+    ...(opts?.penId ? { penId: opts.penId } : {}),
+    ...(opts?.role && opts.role !== "draw" ? { role: opts.role } : {}),
+  };
+}
+
+/** Converts a live-parametric generator object into static editable vector paths. */
+export function convertGeneratorToPaths(obj: PlotObject): PlotObject {
+  if (obj.source.type !== "generator") return obj;
+  return {
+    ...obj,
+    source: { type: "freehand" },
+  };
+}
+
 export function createFreehandObject(paths: Polyline[]): PlotObject {
   const { rawPaths, transform } = rebase(paths);
   return make(tr("Doodle"), { type: "freehand" }, rawPaths, transform);
@@ -133,11 +217,17 @@ export function createTraceObject(
   imageId: string,
   paths: Polyline[],
   machine: PlotterMachineSettings,
+  settings?: TraceSettings,
 ): PlotObject {
   const c = bedCenter(machine);
   return make(
     tr("Trace: {name}", { name }),
-    { type: "trace", imageId, settings: { ...DEFAULT_TRACE_SETTINGS }, showImage: true },
+    {
+      type: "trace",
+      imageId,
+      settings: settings ? { ...settings } : { ...DEFAULT_TRACE_SETTINGS },
+      showImage: true,
+    },
     paths,
     { ...DEFAULT_OBJECT_TRANSFORM, x: c.x, y: c.y, flipY: true },
   );

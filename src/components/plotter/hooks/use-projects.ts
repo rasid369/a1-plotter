@@ -8,7 +8,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
-import { EMPTY_DOCUMENT } from "@/lib/plotter/document";
+import { createNewProjectDocument, EMPTY_DOCUMENT } from "@/lib/plotter/document";
 import { DEFAULT_MACHINE } from "@/lib/plotter/machine-defaults";
 import {
   deleteProjectRecord,
@@ -130,13 +130,13 @@ export function useProjects({
 
   const newProject = useCallback(async () => {
     await flushProject();
+    const { doc: currentDoc } = latest.current;
     const id = newProjectId();
-    load({ ...EMPTY_DOCUMENT, name: t("Untitled project") });
-    setMachine(DEFAULT_MACHINE);
+    load(createNewProjectDocument(currentDoc, t("Untitled project")));
     setCurrentProjectId(id);
     localStorage.setItem(CURRENT_PROJECT_KEY, id);
     setLibraryOpen(false);
-  }, [flushProject, load, setMachine, t]);
+  }, [flushProject, latest, load, t]);
 
   const deleteProject = useCallback(
     async (id: string) => {

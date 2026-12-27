@@ -23,7 +23,7 @@ export function EmptyBedHint({ onImport, onExample, onWriteText, onBrowseTemplat
         <p className="text-sm font-medium">{t("The A1 bed is empty")}</p>
         <p className="mt-1.5 text-xs leading-relaxed text-[var(--editor-muted)]">
           {t(
-            "Drag an SVG, STL, or PNG/JPG/HEIC file here, or pick the Text (T), Pen (P) or Shape (S) tool on the left to start drawing.",
+            "Drag an SVG, DXF, STL, or PNG/JPG/HEIC file here, or pick the Text (T), Pen (P) or Shape (S) tool on the left to start drawing.",
           )}
         </p>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">

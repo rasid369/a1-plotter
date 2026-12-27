@@ -1,6 +1,9 @@
 import { tr } from "@/lib/i18n";
+import { parseHexRgb } from "./color-separation";
 import { newId } from "./document";
 import { importEmbeddedFonts } from "./fonts";
+import { paperColor, paperRect, paperSize } from "./paper";
+import { getPens, penOf, tipOf } from "./pens";
 import { parseProject, serializeProject, serializeProjectWithFonts } from "./project";
 import { placeObject } from "./transform";
 import type { PlotDocument, PlotterMachineSettings } from "./types";
@@ -15,6 +18,10 @@ export type ProjectMeta = {
   updatedAt: number;
   objectCount: number;
   thumb: string;
+  /** Distinct pen colors used in the project, for gallery swatch badges. */
+  penColors?: string[];
+  /** Short paper size label (e.g. "A5" or "150×150 mm"), when paper is enabled. */
+  paperLabel?: string;
 };
 
 type DataRecord = { id: string; json: string };
@@ -64,38 +71,103 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
-/** Small SVG preview of the bed and the placed paths, as a data URL. */
+function hexLum(hex: string): number {
+  const [r, g, b] = parseHexRgb(hex);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+function paperShortLabel(doc: PlotDocument): string | undefined {
+  if (!doc.paper) return undefined;
+  if (doc.paper.preset !== "custom") return doc.paper.preset.toUpperCase();
+  const s = paperSize(doc.paper);
+  return `${Math.round(s.w)}×${Math.round(s.h)}`;
+}
+
+function usedPenColors(doc: PlotDocument): string[] {
+  const pens = getPens(doc);
+  const seen = new Set<string>();
+  const colors: string[] = [];
+  for (const o of doc.objects) {
+    if (!o.visible) continue;
+    const c = o.role === "cut" ? "#f97316" : penOf(o, pens).color;
+    const key = c.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      colors.push(c);
+    }
+  }
+  return colors.slice(0, 6);
+}
+
+/** Multi-pen SVG preview of the bed, paper sheet, and placed paths, as a data URL. */
 export function makeThumbnail(
   doc: PlotDocument,
   machine: PlotterMachineSettings,
 ): string {
   const w = machine.bedWidth;
   const h = machine.bedHeight;
+  const pens = getPens(doc);
+  const visible = doc.objects.filter((o) => o.visible);
+  const placedItems = visible.map((o) => ({
+    obj: o,
+    pen: penOf(o, pens),
+    paths: placeObject(o),
+  }));
+
   let total = 0;
-  const placed = doc.objects
-    .filter((o) => o.visible)
-    .map((o) => placeObject(o));
-  for (const paths of placed) for (const p of paths) total += p.length;
+  for (const item of placedItems) {
+    for (const p of item.paths) total += p.length;
+  }
   const stride = Math.max(1, Math.ceil(total / 6000));
-  let d = "";
-  for (const paths of placed) {
+
+  const sheet = doc.paper ? paperRect(doc.paper, machine) : null;
+  const sheetHex = doc.paper ? paperColor(doc.paper) : null;
+  const lightSheet = sheetHex ? hexLum(sheetHex) > 0.55 : false;
+
+  const groups = new Map<string, { stroke: string; width: number; cut: boolean; d: string }>();
+  for (const { obj, pen, paths } of placedItems) {
+    const isCut = obj.role === "cut";
+    let stroke = isCut ? "#f97316" : pen.color;
+    if (!isCut && lightSheet && hexLum(stroke) > 0.78) {
+      stroke = "#1e293b";
+    }
+    const sw = Math.max(0.75, Math.min(2.6, tipOf(pen) * 1.4));
+    const key = `${stroke}|${sw.toFixed(2)}|${isCut ? "c" : "d"}`;
+    let bucket = groups.get(key);
+    if (!bucket) {
+      bucket = { stroke, width: sw, cut: isCut, d: "" };
+      groups.set(key, bucket);
+    }
     for (const p of paths) {
+      if (p.length < 2) continue;
       for (let i = 0; i < p.length; i += stride) {
         const pt = p[i];
-        d += `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)} ${(h - pt.y).toFixed(1)}`;
+        bucket.d += `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)} ${(h - pt.y).toFixed(1)}`;
       }
-      if (stride > 1 && p.length > 1) {
+      if (stride > 1) {
         const last = p[p.length - 1];
-        d += `L${last.x.toFixed(1)} ${(h - last.y).toFixed(1)}`;
+        bucket.d += `L${last.x.toFixed(1)} ${(h - last.y).toFixed(1)}`;
       }
     }
   }
+
+  const paperSvg =
+    sheet && sheetHex
+      ? `<rect x="${sheet.x.toFixed(1)}" y="${(h - (sheet.y + sheet.h)).toFixed(1)}" width="${sheet.w.toFixed(1)}" height="${sheet.h.toFixed(1)}" fill="${sheetHex}" fill-opacity="0.92" stroke="#64748b" stroke-width="0.8" rx="1"/>`
+      : "";
+
+  let pathSvg = "";
+  for (const g of groups.values()) {
+    if (!g.d) continue;
+    pathSvg += `<path d="${g.d}" fill="none" stroke="${g.stroke}" stroke-width="${g.width.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"${g.cut ? ' stroke-dasharray="4 3"' : ""}/>`;
+  }
+
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">` +
-    `<rect width="${w}" height="${h}" fill="#10161a"/>` +
-    (d
-      ? `<path d="${d}" fill="none" stroke="#5eead4" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>`
-      : "") +
+    `<rect width="${w}" height="${h}" fill="#0e1419"/>` +
+    `<rect x="1" y="1" width="${w - 2}" height="${h - 2}" fill="none" stroke="#1e2a33" stroke-width="1"/>` +
+    paperSvg +
+    pathSvg +
     `</svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
@@ -126,6 +198,8 @@ export async function saveProjectRecord(
     updatedAt: Date.now(),
     objectCount: doc.objects.length,
     thumb: makeThumbnail(doc, machine),
+    penColors: usedPenColors(doc),
+    paperLabel: paperShortLabel(doc),
   };
   const tx = db.transaction([META, DATA], "readwrite");
   tx.objectStore(META).put(meta);

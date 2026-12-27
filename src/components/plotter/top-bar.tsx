@@ -65,9 +65,9 @@ function Btn({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[var(--editor-muted)] transition-colors hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)] disabled:pointer-events-none disabled:opacity-35",
+        "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-1.5 text-xs font-medium text-[var(--editor-muted)] transition-colors hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)] disabled:pointer-events-none disabled:opacity-35 sm:px-2",
         primary &&
-          "bg-[var(--editor-accent)] px-3 text-[#04201c] hover:bg-[var(--editor-accent)] hover:text-[#04201c] hover:brightness-110",
+          "bg-[var(--editor-accent)] px-2 text-[#04201c] hover:bg-[var(--editor-accent)] hover:text-[#04201c] hover:brightness-110 sm:px-3",
         className,
       )}
     >
@@ -100,8 +100,8 @@ export function TopBar({
   const t = useT();
   const lang = useLang();
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--editor-line)] bg-[var(--editor-panel)] px-2 md:px-3">
-      <div className="flex items-center gap-2 pr-1">
+    <header className="flex h-12 shrink-0 items-center gap-1 border-b border-[var(--editor-line)] bg-[var(--editor-panel)] px-2 sm:gap-2 md:px-3">
+      <div className="flex shrink-0 items-center gap-2 pr-0.5 sm:pr-1">
         <span className="flex size-7 items-center justify-center rounded-lg bg-[var(--editor-accent-dim)] text-[var(--editor-accent)]">
           <PenLine className="size-4" />
         </span>
@@ -113,9 +113,9 @@ export function TopBar({
         aria-label={t("Project name")}
         value={name}
         onChange={(e) => onRename(e.target.value)}
-        className="h-8 min-w-0 max-w-56 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-sm outline-none hover:border-[var(--editor-line-strong)] focus:border-[var(--editor-accent)]"
+        className="hidden h-8 min-w-0 max-w-56 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-sm outline-none hover:border-[var(--editor-line-strong)] focus:border-[var(--editor-accent)] sm:block"
       />
-      <div className="flex items-center">
+      <div className="flex shrink-0 items-center">
         <Btn label={t("Undo (Ctrl+Z)")} onClick={onUndo} disabled={!canUndo}>
           <Undo2 className="size-4" />
         </Btn>
@@ -123,17 +123,17 @@ export function TopBar({
           <Redo2 className="size-4" />
         </Btn>
       </div>
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
         <label
           title={t("Language")}
-          className="mr-1 inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--editor-line-strong)] pl-2 text-[var(--editor-muted)] transition-colors focus-within:border-[var(--editor-accent)] focus-within:text-[var(--editor-text)] hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)]"
+          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[var(--editor-line-strong)] pl-1.5 text-[var(--editor-muted)] transition-colors focus-within:border-[var(--editor-accent)] focus-within:text-[var(--editor-text)] hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)] sm:mr-1 sm:pl-2"
         >
-          <Languages className="size-4 shrink-0" aria-hidden />
+          <Languages className="size-3.5 shrink-0 sm:size-4" aria-hidden />
           <select
             aria-label={t("Language")}
             value={lang}
             onChange={(e) => setLang(e.target.value)}
-            className="h-full cursor-pointer appearance-none bg-transparent py-0 pl-1 pr-2 text-xs font-medium text-inherit outline-none"
+            className="h-full max-w-[5rem] cursor-pointer appearance-none truncate bg-transparent py-0 pl-0.5 pr-1.5 text-xs font-medium text-inherit outline-none sm:max-w-none sm:pl-1 sm:pr-2"
           >
             {LOCALES.map((l) => (
               <option key={l.code} value={l.code} lang={l.code} className="bg-[var(--editor-panel)] text-[var(--editor-text)]">
@@ -162,7 +162,7 @@ export function TopBar({
           rel="noopener noreferrer"
           title="GitHub"
           aria-label="GitHub"
-          className="inline-flex h-8 items-center justify-center rounded-lg px-2 text-[var(--editor-muted)] transition-colors hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)]"
+          className="hidden h-8 shrink-0 items-center justify-center rounded-lg px-2 text-[var(--editor-muted)] transition-colors hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)] sm:inline-flex"
         >
           <GithubIcon className="size-4" />
         </a>

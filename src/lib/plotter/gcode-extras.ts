@@ -1,8 +1,14 @@
+import { stampGcodeTiming } from "./gcode";
 import { roundCoord } from "./geometry";
 import type { HopSettings, Pen, PlotterMachineSettings } from "./types";
 
 export type JobExtras = {
-  groups: Array<{ pen: Pen; pathCount: number; pauseBefore?: boolean }>;
+  groups: Array<{
+    pen: Pen;
+    pathCount: number;
+    pauseBefore?: boolean;
+    pauseLabel?: string;
+  }>;
   dryRun: boolean;
   hop?: HopSettings;
 };
@@ -79,13 +85,24 @@ export function applyJobExtras(
         const penChanged = group.pen.id !== extras.groups[gi - 1].pen.id;
         const pen = group.pen;
         if (group.pauseBefore) repeatNo++;
+        const customLabel = group.pauseLabel?.replace(/[\r\n]+/g, " ").trim();
         if (extras.dryRun) {
           if (group.pauseBefore) {
-            out.push(`; REPEAT ${repeatNo} OF ${repeatTotal} (pause skipped in dry run)`);
+            out.push(
+              customLabel
+                ? `; ${customLabel} (pause skipped in dry run)`
+                : `; REPEAT ${repeatNo} OF ${repeatTotal} (pause skipped in dry run)`,
+            );
           }
           if (penChanged) out.push(`; PEN CHANGE (skipped in dry run): ${pen.name}`);
         } else if (penChanged || group.pauseBefore) {
-          if (group.pauseBefore) out.push(`; REPEAT ${repeatNo} OF ${repeatTotal}`);
+          if (group.pauseBefore) {
+            out.push(
+              customLabel
+                ? `; ${customLabel}`
+                : `; REPEAT ${repeatNo} OF ${repeatTotal}`,
+            );
+          }
           if (penChanged) {
             out.push(
               `; PEN CHANGE: ${pen.name} (${pen.color})${pen.tipSize !== undefined ? ` tip ${fmt(pen.tipSize)} mm` : ""}`,
@@ -96,7 +113,9 @@ export function applyJobExtras(
           out.push("M400");
           out.push(
             group.pauseBefore
-              ? `M117 Repeat ${repeatNo} of ${repeatTotal}${penChanged ? `: change pen ${pen.name}` : ""}`
+              ? customLabel
+                ? `M117 ${customLabel}${penChanged ? `: change pen ${pen.name}` : ""}`
+                : `M117 Repeat ${repeatNo} of ${repeatTotal}${penChanged ? `: change pen ${pen.name}` : ""}`
               : `M117 Change pen: ${pen.name}`,
           );
           out.push("M400 U1");
@@ -157,5 +176,5 @@ export function applyJobExtras(
       "; DRY RUN: the pen never lowers, motion test only",
     );
   }
-  return out.join("\n");
+  return stampGcodeTiming(out.join("\n"));
 }

@@ -1,5 +1,5 @@
 import { newId } from "./document";
-import { DEFAULT_NOZZLE_DISTANCE } from "./defaults";
+import { DEFAULT_NOZZLE_DISTANCE, DEFAULT_NOZZLE_OFFSET_X } from "./defaults";
 import { placeObject } from "./transform";
 import type { Pen, PlotDocument, PlotObject, PlotterMachineSettings, Polyline } from "./types";
 
@@ -35,6 +35,53 @@ export function newPen(existing: Pen[]): Pen {
 export const DEFAULT_TIP = 0.4;
 export const MIN_TIP = 0.1;
 export const MAX_TIP = 5;
+
+export type PenPreset = {
+  id: string;
+  label: string;
+  tipSize: number;
+  drawSpeed: number;
+  passes: number;
+};
+
+/** Popular community plotter pens with recommended tip size, speed, and pass count. */
+export const PEN_PRESETS: PenPreset[] = [
+  { id: "stabilo-88", label: "Stabilo Point 88 (0.4 mm)", tipSize: 0.4, drawSpeed: 60, passes: 1 },
+  { id: "micron-03", label: "Sakura Micron 03 (0.35 mm)", tipSize: 0.35, drawSpeed: 50, passes: 1 },
+  { id: "micron-05", label: "Sakura Micron 05 (0.45 mm)", tipSize: 0.45, drawSpeed: 55, passes: 1 },
+  { id: "posca-1m", label: "Posca PC-1M (0.7 mm)", tipSize: 0.7, drawSpeed: 35, passes: 2 },
+  { id: "posca-3m", label: "Posca PC-3M (1.3 mm)", tipSize: 1.3, drawSpeed: 30, passes: 2 },
+  { id: "pilot-g2", label: "Pilot G2 (0.7 mm)", tipSize: 0.7, drawSpeed: 65, passes: 1 },
+  { id: "sharpie-fine", label: "Sharpie Fine (1.0 mm)", tipSize: 1.0, drawSpeed: 55, passes: 1 },
+  { id: "drag-knife", label: "Drag Knife (0.2 mm)", tipSize: 0.2, drawSpeed: 25, passes: 1 },
+];
+
+/** Returns the updated pen patch for a community preset, preserving custom color and name. */
+export function applyPenPreset(pen: Pen, presetId: string): Pen {
+  const preset = PEN_PRESETS.find((p) => p.id === presetId);
+  if (!preset) return pen;
+  const isDefaultName = /^Pen \d+$/i.test(pen.name.trim());
+  return {
+    ...pen,
+    name: isDefaultName ? preset.label.replace(/\s*\([^)]*\)$/, "") : pen.name,
+    tipSize: preset.tipSize,
+    drawSpeed: preset.drawSpeed,
+    passes: preset.passes > 1 ? preset.passes : undefined,
+  };
+}
+
+/** Matches a pen's current tip/speed/passes back to a community preset id, or "". */
+export function matchPenPresetId(pen: Pen): string {
+  const found = PEN_PRESETS.find(
+    (pr) =>
+      pen.tipSize !== undefined &&
+      Math.abs(pen.tipSize - pr.tipSize) < 1e-3 &&
+      pen.drawSpeed !== undefined &&
+      Math.abs(pen.drawSpeed - pr.drawSpeed) < 1e-3 &&
+      (pen.passes ?? 1) === pr.passes,
+  );
+  return found?.id ?? "";
+}
 
 export function tipOf(pen: Pen): number {
   return pen.tipSize !== undefined && pen.tipSize > 0 ? pen.tipSize : DEFAULT_TIP;
@@ -94,19 +141,35 @@ export function groupPathsByPen(
 export const MAX_NOZZLE_DISTANCE = 100;
 
 export function machineNozzleDistance(machine: Pick<PlotterMachineSettings, "nozzleDistance">): number {
-  return machine.nozzleDistance !== undefined && machine.nozzleDistance >= 0
+  return typeof machine.nozzleDistance === "number" && Number.isFinite(machine.nozzleDistance)
     ? machine.nozzleDistance
     : DEFAULT_NOZZLE_DISTANCE;
 }
 
-/** The pen's own distance, or the machine-wide one when the pen follows the machine. */
+export function machineNozzleOffsetX(machine: Pick<PlotterMachineSettings, "nozzleOffsetX">): number {
+  return typeof machine.nozzleOffsetX === "number" && Number.isFinite(machine.nozzleOffsetX)
+    ? machine.nozzleOffsetX
+    : DEFAULT_NOZZLE_OFFSET_X;
+}
+
+/** The pen's own Y offset, or the machine-wide one when the pen follows the machine. */
 export function nozzleDistanceOf(
   pen: Pen,
   machine: Pick<PlotterMachineSettings, "nozzleDistance">,
 ): number {
-  return pen.nozzleDistance !== undefined && pen.nozzleDistance >= 0
+  return typeof pen.nozzleDistance === "number" && Number.isFinite(pen.nozzleDistance)
     ? pen.nozzleDistance
     : machineNozzleDistance(machine);
+}
+
+/** The pen's own X offset, or the machine-wide one when the pen follows the machine. */
+export function nozzleOffsetXOf(
+  pen: Pen,
+  machine: Pick<PlotterMachineSettings, "nozzleOffsetX">,
+): number {
+  return typeof pen.nozzleOffsetX === "number" && Number.isFinite(pen.nozzleOffsetX)
+    ? pen.nozzleOffsetX
+    : machineNozzleOffsetX(machine);
 }
 
 /** The pen's own draw speed, or the machine-wide one. */
@@ -120,24 +183,87 @@ export function nozzleOffsetOn(machine: Pick<PlotterMachineSettings, "nozzleOffs
 
 /**
  * Bambu Studio refuses to print when a path touches the very edge of the plate,
- * so the nozzle must stay this far inside the top edge.
+ * so the nozzle must stay this far inside any offset-constrained bed edge.
  */
 export const NOZZLE_EDGE_MARGIN = 1;
 
-/** Strip at the top of the bed that no pen can reach; 0 when the offset is off. */
-export function unreachableHeight(pens: Pen[], machine: PlotterMachineSettings): number {
-  if (!nozzleOffsetOn(machine) || !pens.length) return 0;
-  return Math.min(...pens.map((p) => nozzleDistanceOf(p, machine))) + NOZZLE_EDGE_MARGIN;
+export type UnreachableZones = {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+};
+
+export const EMPTY_UNREACHABLE: UnreachableZones = {
+  top: 0,
+  bottom: 0,
+  left: 0,
+  right: 0,
+};
+
+/**
+ * Strips around the four edges of the bed that no pen can reach; all zeros when the offset is off.
+ * - Y > 0 (pen in front of nozzle) -> top (back) strip unreachable.
+ * - Y < 0 (pen behind nozzle) -> bottom (front) strip unreachable.
+ * - X > 0 (pen right of nozzle) -> left strip unreachable.
+ * - X < 0 (pen left of nozzle) -> right strip unreachable.
+ */
+export function unreachableZones(
+  pens: Pen[],
+  machine: PlotterMachineSettings,
+): UnreachableZones {
+  if (!nozzleOffsetOn(machine) || !pens.length) return EMPTY_UNREACHABLE;
+  const edge = (values: number[]) => Math.min(...values);
+  return {
+    top: edge(
+      pens.map((p) => {
+        const y = nozzleDistanceOf(p, machine);
+        return y > 0 ? y + NOZZLE_EDGE_MARGIN : 0;
+      }),
+    ),
+    bottom: edge(
+      pens.map((p) => {
+        const y = nozzleDistanceOf(p, machine);
+        return y < 0 ? -y + NOZZLE_EDGE_MARGIN : 0;
+      }),
+    ),
+    left: edge(
+      pens.map((p) => {
+        const x = nozzleOffsetXOf(p, machine);
+        return x > 0 ? x + NOZZLE_EDGE_MARGIN : 0;
+      }),
+    ),
+    right: edge(
+      pens.map((p) => {
+        const x = nozzleOffsetXOf(p, machine);
+        return x < 0 ? -x + NOZZLE_EDGE_MARGIN : 0;
+      }),
+    ),
+  };
 }
 
-/** Moves each pen group's paths from pen space into nozzle space (+Y by the pen's distance). */
+/** Strip at the top (back) of the bed that no pen can reach; 0 when the offset is off or <= 0. */
+export function unreachableHeight(pens: Pen[], machine: PlotterMachineSettings): number {
+  return unreachableZones(pens, machine).top;
+}
+
+/**
+ * Moves each pen group's paths from pen space into nozzle space:
+ * `x_nozzle = x_pen - offsetX` (+X = pen right of nozzle),
+ * `y_nozzle = y_pen + offsetY` (+Y = pen in front of nozzle, -Y = pen behind nozzle).
+ */
 export function shiftGroupsToNozzle(
   groups: PenGroup[],
   machine: PlotterMachineSettings,
 ): PenGroup[] {
   if (!nozzleOffsetOn(machine)) return groups;
   return groups.map(({ pen, paths }) => {
-    const d = nozzleDistanceOf(pen, machine);
-    return { pen, paths: paths.map((path) => path.map((p) => ({ x: p.x, y: p.y + d }))) };
+    const dx = -nozzleOffsetXOf(pen, machine);
+    const dy = nozzleDistanceOf(pen, machine);
+    if (dx === 0 && dy === 0) return { pen, paths };
+    return {
+      pen,
+      paths: paths.map((path) => path.map((p) => ({ x: p.x + dx, y: p.y + dy }))),
+    };
   });
 }

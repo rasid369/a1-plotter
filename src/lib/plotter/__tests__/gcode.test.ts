@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { computeStats, generatePlotterGcode, validatePathsOnBed } from "../gcode";
+import {
+  computeStats,
+  formatBambuDuration,
+  generatePlotterGcode,
+  validatePathsOnBed,
+} from "../gcode";
+import { applyJobExtras } from "../gcode-extras";
 import { DEFAULT_MACHINE } from "../machine-defaults";
-import type { PlotterMachineSettings, Polyline } from "../types";
+import type { Pen, PlotterMachineSettings, Polyline } from "../types";
 
 const machine: PlotterMachineSettings = {
   ...DEFAULT_MACHINE,
@@ -181,5 +187,76 @@ describe("generatePlotterGcode", () => {
     const res = generatePlotterGcode([pathB], { ...machine, penDownZ: 0 }).gcode;
     expect(res).toContain("; layer_height = 0.1");
     expect(res).toContain("; Z_HEIGHT: 0.1");
+  });
+
+  it("formats Bambu duration strings cleanly", () => {
+    expect(formatBambuDuration(0)).toBe("0s");
+    expect(formatBambuDuration(45)).toBe("45s");
+    expect(formatBambuDuration(255)).toBe("4m 15s");
+    expect(formatBambuDuration(3725)).toBe("1h 2m 5s");
+  });
+
+  it("writes estimated duration header and dynamic M73 progress countdown", () => {
+    // Long multi-path job (~3 minutes at 20 mm/s)
+    const slowMachine: PlotterMachineSettings = { ...machine, drawSpeed: 20 };
+    const longPaths: Polyline[] = Array.from({ length: 20 }, (_, i) => [
+      { x: 20, y: 20 + i * 8 },
+      { x: 200, y: 20 + i * 8 },
+    ]);
+    const res = generatePlotterGcode(longPaths, slowMachine).gcode;
+
+    // Header should contain non-zero formatted duration (e.g. 3m Xs)
+    const headerMatch = res.match(
+      /^; model printing time: (\d+m \d+s); total estimated time: (\d+m \d+s)$/m,
+    );
+    expect(headerMatch).not.toBeNull();
+    expect(headerMatch![1]).toBe(headerMatch![2]);
+
+    const m73 = res
+      .split("\n")
+      .filter((l) => /^M73 P\d+ R\d+$/.test(l))
+      .map((l) => {
+        const m = /^M73 P(\d+) R(\d+)$/.exec(l)!;
+        return { p: Number(m[1]), r: Number(m[2]) };
+      });
+    expect(m73.length).toBeGreaterThan(5);
+    expect(m73[0].p).toBe(0);
+    expect(m73[0].r).toBeGreaterThanOrEqual(3);
+    expect(m73[m73.length - 1]).toEqual({ p: 100, r: 0 });
+    // Percentages strictly increase and remaining minutes never increase
+    for (let i = 1; i < m73.length; i++) {
+      expect(m73[i].p).toBeGreaterThanOrEqual(m73[i - 1].p);
+      expect(m73[i].r).toBeLessThanOrEqual(m73[i - 1].r);
+    }
+    // Preserve layer M73 L1 and end M73.2 R1.0
+    expect(res).toContain("M73 L1");
+    expect(res).toContain("M73.2 R1.0");
+  });
+
+  it("keeps 0s header and M73 P0 R0 when there are no drawable paths", () => {
+    const res = generatePlotterGcode([], machine).gcode;
+    expect(res).toContain("; model printing time: 0s; total estimated time: 0s");
+    expect(res).toContain("M73 P0 R0");
+    expect(res).toContain("M73 P100 R0");
+  });
+
+  it("recalculates header time and M73 when applyJobExtras overrides per-pen drawSpeed", () => {
+    const longPaths: Polyline[] = Array.from({ length: 10 }, (_, i) => [
+      { x: 20, y: 20 + i * 10 },
+      { x: 220, y: 20 + i * 10 },
+    ]);
+    const base = generatePlotterGcode(longPaths, { ...machine, drawSpeed: 100 }).gcode;
+    const baseStart = /^M73 P0 R(\d+)$/m.exec(base);
+    expect(baseStart).not.toBeNull();
+
+    const slowPen: Pen = { id: "p1", name: "Posca", color: "#000000", drawSpeed: 10 };
+    const slowed = applyJobExtras(base, { ...machine, drawSpeed: 100 }, {
+      groups: [{ pen: slowPen, pathCount: longPaths.length }],
+      dryRun: false,
+    });
+    const slowStart = /^M73 P0 R(\d+)$/m.exec(slowed);
+    expect(slowStart).not.toBeNull();
+    expect(Number(slowStart![1])).toBeGreaterThan(Number(baseStart![1]));
+    expect(slowed).toMatch(/^; model printing time: \d+m \d+s; total estimated time: \d+m \d+s$/m);
   });
 });

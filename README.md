@@ -5,45 +5,62 @@
 [![Live Demo](https://img.shields.io/badge/Web_App-a1--plotter.r45id.net-2ea44f)](https://a1-plotter.r45id.net/)
 [![Release](https://img.shields.io/github/v/release/rasid369/a1-plotter?label=Windows_.exe)](https://github.com/rasid369/a1-plotter/releases/latest)
 
-A browser-based generative pen plotter studio built specifically for the **Bambu Lab A1**. Create vector, text, and algorithmic artwork, then export ready-to-print `.gcode.3mf` files for Bambu Studio, or print directly to your A1 over your local network using the standalone desktop executable.
+A browser-based vector, CAD, and generative pen plotter studio built specifically for the **Bambu Lab A1**. Create or import multi-pen artwork, preview realistic ink blending over your paper stock, optimize toolpaths, and export ready-to-print `.gcode.3mf` files for Bambu Studio — or print directly to your A1 over your local network using the Windows desktop app.
 
 * 🌐 **Web App (No Install):** [https://a1-plotter.r45id.net/](https://a1-plotter.r45id.net/)
 * 💻 **Windows Desktop App (Direct LAN Print):** [Download the latest installer (`.exe`) from Releases](https://github.com/rasid369/a1-plotter/releases/latest)
-* 🖨️ **3D-Printable Pen Holder:** [A1 Plotter Module on MakerWorld](https://makerworld.com/en/models/2433877-a1-plotter-module) *(community model by `@TeQiller`, the one used with this app; other A1 pen holders work too, just set your pen offsets in Machine settings)*
+* 🖨️ **3D-Printable Pen Holder:** [A1 Plotter Module on MakerWorld](https://makerworld.com/en/models/2433877-a1-plotter-module) *(community model by `@TeQiller`, the one used with this app; other A1 pen holders work too, just set your nozzle-to-pen offset in Machine settings)*
 
-![A1 Plotter editor with the twisting squares template open](docs/images/editor.png)
+![A1 Plotter Precision Studio editor with multi-pen Twisting squares on A5 paper and Realistic Ink Preview](docs/images/editor.png)
 
 ---
 
 ## Key Features
 
-* **Start fast:** an empty bed offers **Try an example**, **Write text**, **Import file** and **Browse templates**. The project library includes seven ready-made starter projects (greeting, name badge, card, stamp, spiral, and more).
-* **Vector, 3D and generative studio:** import SVG, STL, and PNG/JPG; 20 pattern tools and 13 seeded generative tools; arrays, boolean operations, path offsets, and advanced line modifiers.
-* **Two font families:** 22 single-stroke Hershey fonts, plus **normal outline fonts** (13 bundled OFL fonts and your own `.ttf` / `.otf` / `.woff` uploads, stored in your browser's IndexedDB and embedded in project files). Draw outlines or hatch fills, compensated for the pen tip size.
-* **Per-pen settings:** up to 8 pens with color, Z pressure, and **tip size**; every object can use a different pen in a single job.
-* **Bambu Lab A1 setup:** optional **bed leveling** toggle (off by default, with the matching `G29` block when on), pen Z-offsets, dynamic Z-hop, dry run, calibration patterns, and a **Z calibration** file that holds the pen at a chosen height.
-* **Repeat passes for bolder lines:** draw each object, each pen or the whole job up to 10 times in a single print (the counts multiply), for thin or nearly empty pens. Repeating the whole job can pause before each round so you can print several copies on fresh paper.
-* **Native `.gcode.3mf` packaging in the browser:** no cloud backend and no upload. The web build creates the archive on your device.
-* **Direct LAN printing (FTPS + MQTT):** send jobs straight to your A1 over local Wi-Fi without opening Bambu Studio (desktop app and local dev only).
-* **Export workflow dialogs:** after exporting, a short checklist tells you what to do next in Bambu Studio or on the printer.
-* **Reset and project library:** one-click reset to defaults (with confirmation), clear project (undoable), multi-project library in IndexedDB, undo/redo, autosave, and `.a1plot.json` project files.
+* **Start fast & Visual Project Library:** an empty bed offers quick-start shortcuts (**Try an example**, **Write text**, **Import file**, **Browse templates**), 7 starter templates, and a searchable, sortable **3-column visual thumbnail gallery** in IndexedDB showing real paper colors, pen swatches, paper size chips, and cut layers.
+* **SVG, CAD DXF, STL & Image Import:** import multi-layer **SVG** and **CAD DXF** files (with a prompt to keep as one layer or split into separate pen layers), **STL** 3D models, and raster images (`JPG`, `PNG`, `WebP`, and Apple `.HEIC`/`.HEIF` with automatic conversion).
+* **42 Live-Parametric Generators & Cut Shapes:** 6 tool categories (**Math curves**, **Patterns and structures**, **Sheets and image tools**, **Generative**, **3D Studio**, and **Cut Shapes**) whose parameters stay live-editable right from the Object inspector after placement.
+* **Image Tracing & Multi-Pen Color Separation:** 11 trace presets in a Web Worker — including **Illustration / Anime**, **Clean edges**, **Photo (hatching)**, **Spiral portrait**, **Squiggle**, **Stipple TSP** (Voronoi + continuous TSP path), **CMYK color**, and **Pen color match** with 1-click layer splitting.
+* **Community Pen Presets & Realistic Ink Preview:** configure up to 8 pens with curated presets (**Stabilo Point 88**, **Sakura Micron 03/05**, **Posca PC-1M/3M**, **Pilot G2**, **Sharpie Fine**, **Drag Knife**), per-pen speed, Z pressure, and tip size. Toggle **Ink preview** on the canvas for true-millimeter stroke widths and optical `multiply` ink blending over custom paper colors.
+* **vpype-Style Path Optimization & Cleanup:** Web Worker path ordering (**Optimize path order**), **2-Opt path refinement**, **Reloop closed seams**, **1-click Clip to paper margin**, and **Auto occlusion** (`vpype-occult` hidden-line removal behind closed shapes or open strokes/text).
+* **Separate Draw & Cut Workflows:** mark any object as a **Cut layer** (rendered dashed orange on the canvas) to export dedicated drag-knife cut jobs with custom cut Z-height, speed, and passes — without pen-change pauses.
+* **Two Font Families, Handwriting Realism & CSV Mail Merge:** 22 single-stroke Hershey fonts plus 13 bundled OFL outline fonts (and custom `.ttf` / `.otf` / `.woff` uploads), natural handwriting jitter, and batch **CSV Mail Merge** from `{{placeholder}}` templates.
+* **Bed Photo Overlay & Bambu Lab A1 Calibration:** upload a photo of your real bed (including `.HEIC`/`.HEIF`) and perspective-warp it top-down via 4-corner alignment to register artwork on pre-printed cards or envelopes; configure optional **Bed leveling** with a **Custom probe point**, **Dynamic pen up Z**, dry run, and a **Z calibration** test file.
+* **Native `.gcode.3mf`, Split Exports & Direct LAN Print:** package `.gcode.3mf`, raw `.gcode`, clean `.svg`, or separate per-pen files directly in the browser, or send jobs straight to your A1 over local Wi-Fi (FTPS + MQTT) in the Windows desktop app.
+* **Multilingual Precision Studio UI:** clean 4-tab inspector (`Object`, `Advanced`, `Machine`, `Output`) with collapsible cards, drag-to-scrub numeric controls, `?` tooltips, multi-object group scaling, and built-in language switching (**English** & **Bahasa Indonesia**).
+
+---
+
+## Interface Highlights
+
+| Path Optimization, Split Export & Live Simulation | Community Pen Presets & Paper Setup |
+| :---: | :---: |
+| ![Output tab showing 2-Opt path refinement, Reloop closed seams, per-pen split exports, and live pen path simulation](docs/images/output.png) | ![Machine tab showing custom paper colors, bed photo upload, and community pen presets](docs/images/machine.png) |
+
+![Project Library showing starter templates and the 3-column searchable visual thumbnail gallery](docs/images/library.png)
 
 <details>
 <summary>Full feature list</summary>
 
-- **Multi-object canvas:** SVG, STL, images, text, freehand strokes, and shapes on one bed, with a layers panel (show/hide, lock, rename, reorder, delete), pan/zoom, scale and rotate handles (Shift snaps), marquee selection, and edge/margin/center snapping (Alt disables snapping).
-- **Single-stroke text:** 22 Hershey fonts (Cyrillic, Greek, symbols, math, astrology, meteorology, music), letter/line spacing, alignment, multi-line, **circular** layout, and layout **along another path**. Point text and box text with word wrap.
-- **Image trace** in a web worker: hybrid, centerline, contour, and hatching modes. Source images are kept in IndexedDB so you can re-trace.
-- **Paper:** A4/A5/A6/business card/square/custom presets, orientation, margins, **Fit to paper** and **Fill page**.
-- **Multi-pen:** per-pen colors and Z pressure, pen change pause (`M400 U1`), and path ordering per pen.
-- **Pattern fill** for closed shapes (parallel lines, grid, spiral, hexagon, auto angle, zigzag), **boolean** operations, and **path offset**.
-- **Path optimization** (nearest-first with optional reversing, run in a Web Worker) and an animated **simulation** with scrubber, 1x/4x/16x speed, and time estimate.
-- **Array and modifier tools:** linear, radial, spiral, and mirror arrays; dash; mask; Bow, Bulge, Swirl, and Ripple distortions.
-- **Generators:** QR Code, Spirograph, Lissajous, Rose, Superformula, Harmonograph, Guilloche, Moire, Loom, Coil, Tally, Pattern Maker, Surface Grid, Terrain, L-system, Calendar, Dial, Drafting Sheet, Plot Frame, Stipple, Growth, Turing, Crystal, Marbling, Spin Art, Fern, Circuit, Attractor, Meander, Wake, Deflection, Bloom, and Pebbles.
-- **Advanced modifiers:** Line Edit, Hatch, Underlay/Overlay, Morph/Loft, Anamorph, Shatter, Droop, a pen palette, and saved elements.
-- **Calibration patterns:** 10 mm grid, X/Y rulers, size boxes, and a 5-point pen height test.
+- **Multi-object canvas:** SVG, DXF, STL, images, text, freehand strokes, polylines, and parametric shapes on one 256 × 256 mm bed, with a layers panel (show/hide, lock, rename, reorder, delete), pan/zoom, group scale & rotate handles (Shift snaps), marquee selection, edge/margin/center snapping (Alt disables snapping), and **Realistic Ink Preview**.
+- **Pure TypeScript CAD DXF importer:** parses `HEADER` (`$INSUNITS` conversion for mm/cm/m/in/ft), `TABLES` (`LAYER` ACI & true-color hex mapping), `BLOCKS`/`INSERT` (offset, scale, rotation), and `ENTITIES` (`LINE`, `LWPOLYLINE` with bulge arcs & closed flags, `POLYLINE`/`VERTEX`/`SEQEND`, `CIRCLE`, `ARC`, `ELLIPSE`, and `SPLINE`) while preserving Y-up CAD orientation.
+- **Single-stroke & outline text:** 22 Hershey fonts (Cyrillic, Greek, symbols, math, astrology, meteorology, music), 13 bundled OFL fonts + custom font uploads (saved in IndexedDB and embedded in `.a1plot.json`), letter/line spacing, alignment, multi-line point/box text with word wrap, **circular** layout, layout **along another path**, and **handwriting realism** jitter.
+- **Image trace (Web Worker):** 11 presets (`Illustration / Anime`, `Clean edges`, `Ink / line art`, `Logo`, `Pencil sketch`, `Photo (hatching)`, `Spiral portrait`, `Squiggle`, `Stipple TSP`, `CMYK color`, `Pen color match`). Source images stay in IndexedDB for non-destructive re-tracing.
+- **Paper & Bed Photo Overlay:** A4/A5/A6/business card/square/custom presets, orientation, margins, paper stock color swatches, **Fit to paper**, **Fill page**, **Clip to paper margin**, and preview-only 4-corner perspective **Bed photo** alignment (supports JPG/PNG/WebP/HEIC).
+- **Multi-pen & Cut layers:** up to 8 pens with 8 community presets, per-pen color, Z pressure (supports negative values), draw speed, tip size, nozzle offset, pass count, pen-change pauses (`M400 U1`), separate per-pen file export, and dedicated **Cut layer** export.
+- **Path optimization & simulation:** nearest-neighbor ordering with direction reversal (offloaded to a Web Worker above 400 paths), **2-Opt path refinement**, **Reloop closed seams**, and an animated **simulation** with scrubber, 1x/4x/16x playback, travel-move overlay, resume-from-path export, and time estimate.
+- **Shape operations, arrays & modifiers:** **Pattern fill** (parallel lines, grid, spiral, hexagon, auto angle, zigzag), **Offset path**, **Auto occlusion** (halo gap + optional text/open-stroke occlusion), **Boolean** ops (union, subtract, intersect, exclude), **Arrays and modifiers** (linear, radial, spiral, mirror, dash, Bow, Bulge, Swirl, Ripple), **Mask**, and **Advanced modifiers** (Line Edit, Hatch, Underlay/Overlay, Morph/Loft, Anamorph, Shatter, Droop, pen palette, object distribution, saved elements).
+- **42 live-parametric generators:**
+  - *Math curves:* Spirograph, Lissajous, Rose, Superformula, Harmonograph, Guilloche, Moire, Loom, Coil, Tally.
+  - *Patterns & structures:* QR Code, Pattern Maker, Surface Grid, Terrain, Recursion (L-system).
+  - *Sheets & image tools:* Calendar, Dial, Drafting Sheet, Plot Frame, Stipple, Emboss.
+  - *Generative:* Growth, Turing, Crystal, Marbling, Spin Art, Fern, Circuit, Attractor, Meander, Wake, Deflection, Bloom, Pebbles.
+  - *3D Studio:* Shape Studio 3D, Volume, Solid, Relief, Extrusion, Rendered Solid, 3D Letters.
+  - *Cut Shapes:* Gift tag, Coaster, Business card, Sticker badge, and customizable cut frames.
+- **Batch Mail Merge (CSV):** import CSV rows, map `{{placeholder}}` fields onto any text template, preview rows, and batch-export `.gcode.3mf` or multi-page files.
+- **Calibration patterns:** 10 mm grid, X/Y rulers, size boxes, 5-point pen height test, and timed-dwell **Z calibration**.
 
-Only the Bambu Lab A1 (256 x 256 mm) is supported; there are no other printer presets.
+Only the Bambu Lab A1 (256 × 256 mm) is supported; there are no other printer presets.
 
 </details>
 
@@ -56,9 +73,9 @@ Only the Bambu Lab A1 (256 x 256 mm) is supported; there are no other printer pr
 Best for designing anywhere and sending plots through Bambu Studio:
 
 1. Open [https://a1-plotter.r45id.net/](https://a1-plotter.r45id.net/).
-2. Create or import your design and set up your pens (Z-offset, tip size) in the **Machine** tab.
-3. Click **.gcode.3mf** in the top bar.
-4. Drag the downloaded file into **Bambu Studio** (or choose File, Open Project), check the Preview tab, and click **Print Plate**.
+2. Create or import your design (SVG, DXF, STL, or image) and set up your paper and pens (presets, Z-offset, tip size) in the **Machine** tab.
+3. Review travel stats or enable **2-Opt path refinement** / **Reloop closed seams** in the **Output** tab, then click **.gcode.3mf** in the top bar.
+4. Drag the downloaded file into **Bambu Studio** (or choose *File → Open Project*), check the Preview tab, and click **Print Plate**.
 
 ### Option 2: Windows Standalone App (`.exe`, Direct LAN Print)
 
@@ -66,7 +83,7 @@ Browsers cannot open direct FTPS (port 990) and MQTT (port 8883) connections to 
 
 1. Download `A1-Plotter-Setup-<version>.exe` from the [Releases](https://github.com/rasid369/a1-plotter/releases/latest) page. Optionally verify it against `SHA256SUMS.txt` (`Get-FileHash .\A1-Plotter-Setup-<version>.exe`).
 2. Run the installer and follow the wizard. It installs for your user account (no administrator rights needed) and adds **A1 Plotter** and **Stop A1 Plotter** to the Start Menu, with an optional Desktop shortcut.
-3. Start **A1 Plotter**. It runs a local server at `http://127.0.0.1:3467` in the background (no console window), opens your browser, and shows an icon in the system tray (it may be under the `^` overflow arrow). **Left-click** the icon to open the app; **right-click** it for **Open A1 Plotter** and **Exit**. **Exit** stops the server and removes the icon. If it is already running, starting it again only opens the browser. **Stop A1 Plotter** in the Start Menu does the same as **Exit**. Uninstall it from Windows Settings, Apps.
+3. Start **A1 Plotter**. It runs a local server at `http://127.0.0.1:3467` in the background (no console window), opens your browser, and shows an icon in the system tray (it may be under the `^` overflow arrow). **Left-click** the icon to open the app; **right-click** it for **Open A1 Plotter** and **Exit**. **Exit** stops the server and removes the icon. If it is already running, starting it again only opens the browser. **Stop A1 Plotter** in the Start Menu does the same as **Exit**. Uninstall it from *Windows Settings → Apps*.
 4. Prepare the printer as described in [Direct LAN Print: Printer Setup](#direct-lan-print-printer-setup).
 5. Click **LAN** in the top bar (next to **G-code**) to open the **Direct print (LAN)** dialog, and enter your printer's **IP address**, **access code**, and **serial number**.
 6. Choose **.gcode.3mf (send and print)** and click **Send and print**, or choose **Raw G-code (send only)** to only upload the file and start it yourself from the printer screen.
@@ -77,6 +94,8 @@ Browsers cannot open direct FTPS (port 990) and MQTT (port 8883) connections to 
 
 ### Option 3: Run from Source (macOS / Linux / Developers)
 
+Requires **Node.js 22+**:
+
 ```bash
 git clone https://github.com/rasid369/a1-plotter.git
 cd a1-plotter
@@ -84,11 +103,11 @@ npm install
 npm run dev
 ```
 
-Open the URL shown in the terminal (default port **3467**). Direct LAN Print is available in `npm run dev`.
+Open `http://127.0.0.1:3467` (default port **3467**). Direct LAN Print is available in `npm run dev`.
 
 See [Verification status](#verification-status) for what has been tested on real hardware. Try a dry run with the pen lifted first.
 
-To run the checks that CI runs, use `npm run lint`, `npx tsc --noEmit` and `npm test`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development guide.
+To run the checks that CI runs, use `npm run lint`, `npx tsc --noEmit`, and `npm test`. To contribute a new UI translation, copy `src/lib/i18n/locales/id.ts` to a new locale file and register it in `src/lib/i18n/locales/index.ts`.
 
 ## Verification status
 
@@ -97,7 +116,7 @@ This project is built and tested by one maintainer with one printer, so here is 
 | Area | Status |
 | --- | --- |
 | Direct LAN print (FTPS upload + MQTT start) to a real Bambu Lab A1 | **Verified** on a real printer |
-| G-code generation, `.gcode.3mf` packaging, geometry, optimizer, parsers | Covered by the automated test suite (`npm test`) |
+| G-code generation, `.gcode.3mf` packaging, geometry, optimizer (incl. 2-Opt & Reloop), SVG/DXF/STL parsers | Covered by the automated test suite (`npm test`) |
 | Opening an exported `.gcode.3mf` in Bambu Studio | **Verified** |
 | Printing an exported file from the microSD card | **Verified** |
 
@@ -133,12 +152,12 @@ Notes:
 
 * The printer accepts only a few simultaneous LAN connections. Close Bambu Studio, Bambu Handy, and other LAN tools (for example PhoneBox) before connecting, or you may see `connack timeout`.
 * **Raw G-code (send only)** uploads the file to the printer's storage and does **not** start printing. Pick the file on the printer screen and press **Print** yourself.
-* Bed leveling and timelapse are always sent as **off**. Bed leveling is controlled from the **Machine** tab.
-* **Lift the pen before every print.** With the default start G-code the printer does a 1-point bed calibration while homing, and the pen tip must not touch the bed. Mount the pen when the printer pauses (`M400 U1`).
+* Bed leveling and timelapse are always sent as **off** in the MQTT trigger. Bed leveling is controlled from the **Machine** tab.
+* **Lift or remove the pen before every print.** With the default start G-code the printer does a 1-point bed touch while homing (or probes at your **Custom probe point** if enabled), and the pen tip must not touch the bed. Mount the pen when the printer pauses (`M400 U1`).
 
 ## Pen Height (Z) Calibration Guide
 
-The pen height is set per machine in the **Machine** tab (**Pen down Z** and **Pen up Z**) and can be overridden per pen. Calibrate it once for each pen, and again after you change pens or the paper thickness.
+The pen height is set per machine in the **Machine** tab (**Pen down Z** and **Pen up Z**) and can be overridden per pen (**Z down (pressure)**). Both accept negative values: `0` is the default, negative Z moves closer to the bed (down), and `-10` is the bed surface where the nozzle touches the bed. After homing or probing, start G-code raises Z to 30 mm and sets `G92 Z24.9` so pen height stays calibrated.
 
 Use **Z calibration** to hold the pen at a set height and see where its tip sits:
 
@@ -150,12 +169,12 @@ Use **Z calibration** to hold the pen at a set height and see where its tip sits
 
 Tips:
 
-* Each pen can override the draw speed in the Machine tab, for example a faster Stabilo and a slower Posca in the same job.
-* Default speeds follow the A1 Plotter Module profile: draw **100 mm/s**, travel **500 mm/s**, Z **30 mm/s**. The fields stop at the A1 firmware limits (X/Y 500 mm/s, Z 30 mm/s). Spring-loaded Stabilo-style pens can draw at 300 to 400 mm/s; Posca pens need 30 to 40 mm/s.
-* **Nozzle to pen offset.** The pen sits in front of the nozzle (default 32 mm, set globally in the Machine tab and optionally per pen in the Machine tab). With the toggle on (Machine tab, default on) the canvas shows the pen position while the G-code and the Bambu Studio preview show the nozzle position, shifted +Y by that distance. The red hatched strip at the top of the canvas (the distance plus a 1 mm safety margin at the plate edge) cannot be reached by the pen.
-* **Pen up Z** only needs to clear the paper (default `5` mm). A larger value is slower.
-* For small differences between pens, set a per-pen **Z pressure** instead of changing the machine-wide **Pen down Z**.
-* Before a long print, run a **dry run** (pen stays up) to check the toolpath.
+* **Community pen presets & per-pen speeds:** pick a preset in the **Machine** tab (or customize manually) to mix fast and slow pens in the same job. Default speeds follow the A1 Plotter Module profile: draw **100 mm/s**, travel **500 mm/s**, Z **30 mm/s** (clamped to A1 firmware limits: X/Y 500 mm/s, Z 30 mm/s). Spring-loaded Stabilo-style pens can draw fast; Posca pens work best around 30–40 mm/s.
+* **Custom probe point:** if your paper or stock doesn't cover the default bed center, enable **Custom probe point** under **Machine → Bed leveling** and pick a clear point on the canvas (nozzle coordinates, without nozzle-to-pen offset). Remove the pen during probing.
+* **Nozzle to pen offset:** the pen sits in front of the nozzle (default 32 mm, set globally or per pen in the **Machine** tab). With the toggle on (default on), the canvas shows the pen position while the G-code and Bambu Studio preview show the nozzle position shifted +Y by that distance. The red hatched strip at the top of the canvas cannot be reached by the pen.
+* **Pen up Z** only needs to clear the paper (default `5` mm). Enable **Dynamic pen up Z** for shorter hops between nearby paths.
+* For small differences between pens, set a per-pen **Z down (pressure)** instead of changing the machine-wide **Pen down Z**.
+* Before a long print, run a **Motion test (dry run)** (pen stays up) or preview the path with **Simulate pen path**.
 
 ## Credits & Acknowledgments
 

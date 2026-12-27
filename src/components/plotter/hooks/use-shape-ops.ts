@@ -12,6 +12,8 @@ import {
   maskPaths,
   runModifier,
 } from "@/lib/plotter/modifiers";
+import { occludeLayeredObjects, type OcclusionOptions } from "@/lib/plotter/occlusion";
+import { clipObjectsToMargin, reloopObjects } from "@/lib/plotter/vpype-utils";
 import { getPens } from "@/lib/plotter/pens";
 import {
   type BooleanOp,
@@ -123,7 +125,9 @@ export function useShapeOps({ docApi, latest, showToast }: Options) {
           ? t("Union")
           : op === "difference"
             ? t("Subtract")
-            : t("Intersect");
+            : op === "xor"
+              ? t("Exclude")
+              : t("Intersect");
       replaceObjects(
         objs.map((o) => o.id),
         [
@@ -250,6 +254,54 @@ export function useShapeOps({ docApi, latest, showToast }: Options) {
     [replaceObjects, showToast, latest, t],
   );
 
+  const applyOcclusion = useCallback(
+    (opts: Omit<OcclusionOptions, "targetIds"> & { scope: "selection" | "all" }) => {
+      const { doc: d, selectedIds: sel } = latest.current;
+      const targetIds =
+        opts.scope === "selection" ? new Set(sel) : undefined;
+      const candidates = d.objects.filter(
+        (o) => o.visible && (!targetIds || targetIds.has(o.id)),
+      );
+      if (candidates.length < 2) {
+        showToast(
+          "error",
+          opts.scope === "selection"
+            ? t("Select at least two overlapping objects to occlude hidden lines.")
+            : t("Add at least two visible objects to occlude hidden lines."),
+        );
+        return;
+      }
+      const res = occludeLayeredObjects(d.objects, {
+        marginMm: opts.marginMm,
+        includeOpenStrokes: opts.includeOpenStrokes,
+        strokePaddingMm: opts.strokePaddingMm,
+        targetIds,
+      });
+      if (res.occluderCount === 0) {
+        showToast(
+          "error",
+          t(
+            "No occluding shapes found. Enable text/stroke halo or place a closed shape above.",
+          ),
+        );
+        return;
+      }
+      const affected = res.clippedCount + res.removedCount;
+      if (affected === 0) {
+        showToast("info", t("No hidden lines were overlapped by upper layers."));
+        return;
+      }
+      patchDoc({ objects: res.objects }, true);
+      showToast(
+        "info",
+        t("Occluded hidden lines across {n} layers. Press Ctrl+Z to undo.", {
+          n: affected,
+        }),
+      );
+    },
+    [latest, patchDoc, showToast, t],
+  );
+
   const applyAdvanced = useCallback(
     (tool: AdvModifierTool, values: ParamValues, replace: boolean) => {
       const { doc: d, selectedIds: sel } = latest.current;
@@ -342,12 +394,62 @@ export function useShapeOps({ docApi, latest, showToast }: Options) {
     });
   }, [patchDoc, latest]);
 
+  const applyClipToPaper = useCallback(
+    (scope: "all" | "selection" = "all") => {
+      const { doc: d, selectedIds: sel, machine } = latest.current;
+      const targetIds = scope === "selection" && sel.length > 0 ? new Set(sel) : undefined;
+      const res = clipObjectsToMargin(d.objects, d.paper, machine, targetIds);
+      const changed = res.clippedCount + res.removedCount;
+      if (changed === 0) {
+        showToast(
+          "info",
+          d.paper
+            ? t("All paths are already inside the paper margin.")
+            : t("All paths are already inside the bed margin."),
+        );
+        return;
+      }
+      patchDoc({ objects: res.objects });
+      showToast(
+        "info",
+        t("Clipped {n} object(s) to margin. Press Ctrl+Z to undo.", { n: changed }),
+      );
+    },
+    [latest, patchDoc, showToast, t],
+  );
+
+  const applyReloop = useCallback(
+    (scope: "all" | "selection" = "all") => {
+      const { doc: d, selectedIds: sel } = latest.current;
+      const targetIds = scope === "selection" && sel.length > 0 ? new Set(sel) : undefined;
+      const res = reloopObjects(d.objects, {
+        targetIds,
+        seed: (Date.now() & 0x7fffffff) || 1337,
+      });
+      if (res.reloopedCount === 0) {
+        showToast("info", t("No closed paths found to reloop."));
+        return;
+      }
+      patchDoc({ objects: res.objects });
+      showToast(
+        "info",
+        t("Shifted seam start points on {n} object(s). Press Ctrl+Z to undo.", {
+          n: res.reloopedCount,
+        }),
+      );
+    },
+    [latest, patchDoc, showToast, t],
+  );
+
   return {
     applyFill,
     applyBoolean,
     applyOffset,
     applyModifier,
     applyMask,
+    applyOcclusion,
+    applyClipToPaper,
+    applyReloop,
     applyAdvanced,
     applyPalette,
     distributePens,

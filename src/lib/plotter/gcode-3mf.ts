@@ -1,5 +1,6 @@
 import { deflateSync, zlibSync } from "fflate";
 import { md5Hex } from "./md5";
+import { measureGcodeMotion, type GcodeSegment } from "./motion-time";
 import projectSettingsTemplate from "./bambu-project-settings.json";
 
 const A1_PRINTER_MODEL_ID = "N2S";
@@ -135,7 +136,7 @@ function encodePng(width: number, height: number, rgba: Uint8Array): Uint8Array 
   ]);
 }
 
-type Segment = { x1: number; y1: number; x2: number; y2: number };
+type Segment = GcodeSegment;
 
 type GcodeSummary = {
   segments: Segment[];
@@ -144,64 +145,70 @@ type GcodeSummary = {
 };
 
 export function summarizeGcode(gcode: string): GcodeSummary {
-  const segments: Segment[] = [];
-  let x = 0;
-  let y = 0;
-  let feed = 0;
-  let drawLengthMm = 0;
-  let seconds = 0;
-
-  for (const line of gcode.split("\n")) {
-    if (!line.startsWith("G1 ") && !line.startsWith("G0 ")) continue;
-    const code = line.split(";")[0];
-    const xm = /\bX(-?[\d.]+)/.exec(code);
-    const ym = /\bY(-?[\d.]+)/.exec(code);
-    const em = /\bE(-?[\d.]+)/.exec(code);
-    const fm = /\bF([\d.]+)/.exec(code);
-    if (fm) feed = Number(fm[1]);
-    if (!xm && !ym) continue;
-    const nx = xm ? Number(xm[1]) : x;
-    const ny = ym ? Number(ym[1]) : y;
-    const dist = Math.hypot(nx - x, ny - y);
-    if (feed > 0) seconds += (dist / feed) * 60;
-    if (em && Number(em[1]) > 0) {
-      segments.push({ x1: x, y1: y, x2: nx, y2: ny });
-      drawLengthMm += dist;
-    }
-    x = nx;
-    y = ny;
-  }
-
+  const lines = gcode.split("\n");
+  const startIdx = lines.indexOf("; EXECUTABLE_BLOCK_START");
+  const endIdx = lines.indexOf("; EXECUTABLE_BLOCK_END");
+  const from = startIdx >= 0 ? startIdx + 1 : 0;
+  const to = endIdx >= 0 ? endIdx : lines.length;
+  const { segments, drawLengthMm, seconds } = measureGcodeMotion(lines, from, to, {
+    collectSegments: true,
+  });
   return { segments, drawLengthMm, seconds };
 }
 
 function renderThumbnail(segments: Segment[], bed: number, size = 256): Uint8Array {
+  // Transparent outer frame reserves the bottom HUD strip on the A1 screen for 0% / -XhYm text.
   const rgba = new Uint8Array(size * size * 4);
-  for (let i = 0; i < rgba.length; i += 4) {
-    rgba[i] = 248;
-    rgba[i + 1] = 247;
-    rgba[i + 2] = 240;
-    rgba[i + 3] = 255;
+  const cardSize = Math.round(size * 0.64);
+  const cardX = Math.round((size - cardSize) / 2);
+  const cardY = Math.round(size * 0.08);
+  const cardRight = cardX + cardSize;
+  const cardBottom = cardY + cardSize;
+
+  for (let py = cardY; py < cardBottom; py++) {
+    for (let px = cardX; px < cardRight; px++) {
+      const o = (py * size + px) * 4;
+      const isBorder =
+        px === cardX || px === cardRight - 1 || py === cardY || py === cardBottom - 1;
+      if (isBorder) {
+        rgba[o] = 210;
+        rgba[o + 1] = 208;
+        rgba[o + 2] = 198;
+        rgba[o + 3] = 255;
+      } else {
+        rgba[o] = 248;
+        rgba[o + 1] = 247;
+        rgba[o + 2] = 240;
+        rgba[o + 3] = 255;
+      }
+    }
   }
-  const scale = size / bed;
+
+  const innerPad = Math.max(2, Math.round(cardSize * 0.04));
+  const inner = Math.max(1, cardSize - innerPad * 2);
+  const scale = inner / bed;
+  const brush = size >= 256 ? 1 : 0;
+
   const plot = (px: number, py: number) => {
-    for (let dy = 0; dy <= 1; dy++) {
-      for (let dx = 0; dx <= 1; dx++) {
+    for (let dy = 0; dy <= brush; dy++) {
+      for (let dx = 0; dx <= brush; dx++) {
         const ix = Math.round(px) + dx;
         const iy = Math.round(py) + dy;
-        if (ix < 0 || iy < 0 || ix >= size || iy >= size) continue;
+        if (ix < cardX || iy < cardY || ix >= cardRight || iy >= cardBottom) continue;
         const o = (iy * size + ix) * 4;
         rgba[o] = 20;
         rgba[o + 1] = 60;
         rgba[o + 2] = 40;
+        rgba[o + 3] = 255;
       }
     }
   };
+
   for (const s of segments) {
-    const ax = s.x1 * scale;
-    const ay = size - s.y1 * scale;
-    const bx = s.x2 * scale;
-    const by = size - s.y2 * scale;
+    const ax = cardX + innerPad + s.x1 * scale;
+    const ay = cardY + innerPad + (inner - s.y1 * scale);
+    const bx = cardX + innerPad + s.x2 * scale;
+    const by = cardY + innerPad + (inner - s.y2 * scale);
     const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay)));
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;

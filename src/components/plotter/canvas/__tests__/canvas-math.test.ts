@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createShapeObject } from "@/lib/plotter/document";
+import { EMPTY_UNREACHABLE } from "@/lib/plotter/pens";
 import type { PlotObject } from "@/lib/plotter/types";
 import {
   findOutOfBounds,
   gizmoGeometry,
+  groupGizmoGeometry,
   marqueeHits,
   normalizeDeg,
   resizeFromHandle,
@@ -48,21 +50,28 @@ describe("findOutOfBounds", () => {
     const ok = rect(128, 128);
     const nearEdge = rect(7, 128); // spans x 2..12, inside the 5 mm margin
     const outside = rect(-20, 128);
-    const result = findOutOfBounds([ok, nearEdge, outside], machine, 0);
+    const result = findOutOfBounds([ok, nearEdge, outside], machine, EMPTY_UNREACHABLE);
     expect(result.has(ok.id)).toBe(false);
     expect(result.get(nearEdge.id)).toBe("margin");
     expect(result.get(outside.id)).toBe("bed");
   });
 
-  it("treats the unreachable strip at the top as outside the bed", () => {
+  it("treats unreachable strips on all four sides as outside the bed", () => {
     const high = rect(128, 245); // spans y 240..250
-    expect(findOutOfBounds([high], machine, 0).has(high.id)).toBe(false);
-    expect(findOutOfBounds([high], machine, 20).get(high.id)).toBe("bed");
+    const low = rect(128, 12); // spans y 7..17
+    const left = rect(12, 128); // spans x 7..17
+    const right = rect(245, 128); // spans x 240..250
+
+    expect(findOutOfBounds([high, low, left, right], machine, EMPTY_UNREACHABLE).size).toBe(0);
+    expect(findOutOfBounds([high], machine, { ...EMPTY_UNREACHABLE, top: 20 }).get(high.id)).toBe("bed");
+    expect(findOutOfBounds([low], machine, { ...EMPTY_UNREACHABLE, bottom: 20 }).get(low.id)).toBe("bed");
+    expect(findOutOfBounds([left], machine, { ...EMPTY_UNREACHABLE, left: 20 }).get(left.id)).toBe("bed");
+    expect(findOutOfBounds([right], machine, { ...EMPTY_UNREACHABLE, right: 20 }).get(right.id)).toBe("bed");
   });
 
   it("ignores hidden objects", () => {
     const hidden = { ...rect(-50, -50), visible: false };
-    expect(findOutOfBounds([hidden], machine, 0).size).toBe(0);
+    expect(findOutOfBounds([hidden], machine, EMPTY_UNREACHABLE).size).toBe(0);
   });
 });
 
@@ -225,5 +234,20 @@ describe("gizmoGeometry", () => {
     const e = g.handles.find((h) => h.id === "e")!;
     expect(e.p.x).toBeCloseTo(100 + 5 * 3, 6);
     expect(e.p.y).toBeCloseTo(200, 6);
+  });
+});
+
+describe("groupGizmoGeometry", () => {
+  it("lays out four corners and eight resize handles with no rotation handle", () => {
+    const bounds = selectionBounds([rect(20, 20, 20, 10), rect(60, 40, 20, 20)]);
+    const g = groupGizmoGeometry(bounds, (p) => p);
+    expect(g.corners).toHaveLength(4);
+    expect(g.handles.map((h) => h.id).sort()).toEqual(["e", "n", "ne", "nw", "s", "se", "sw", "w"]);
+    expect(g.top).toBeNull();
+    expect(g.rot).toBeNull();
+    const ne = g.handles.find((h) => h.id === "ne")!;
+    const sw = g.handles.find((h) => h.id === "sw")!;
+    expect(ne.p).toEqual({ x: 70, y: 50 });
+    expect(sw.p).toEqual({ x: 10, y: 15 });
   });
 });

@@ -1,8 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { estimateStartEndSeconds } from "@/lib/plotter/motion-time";
 import { drawSpeedOf, tipOf } from "@/lib/plotter/pens";
-import { buildSimulation } from "@/lib/plotter/simulate";
+import {
+  EMPTY_SIMULATION,
+  buildSimulation,
+  estimatePlotSeconds,
+  pathIndexAt,
+  timeAtPathIndex,
+} from "@/lib/plotter/simulate";
 import type { PlotterMachineSettings, Pen, Polyline } from "@/lib/plotter/types";
 
 /** At 1x speed a whole simulation takes this many seconds, however long the real job is. */
@@ -23,16 +30,34 @@ export function useSimulation({ jobPaths, jobPathPens, pens, machine }: Options)
   const [speed, setSpeed] = useState(1);
   const [showTravel, setShowTravel] = useState(true);
 
+  const penDrawSpeeds = useMemo(
+    () => pens.map((p) => drawSpeedOf(p, machine)),
+    [pens, machine],
+  );
+
+  const startEndSeconds = useMemo(
+    () => estimateStartEndSeconds(machine),
+    [machine.startGcode, machine.endGcode],
+  );
+
+  const estimateSeconds = useMemo(() => {
+    const plotSec = estimatePlotSeconds(
+      jobPaths,
+      machine,
+      undefined,
+      jobPathPens,
+      penDrawSpeeds,
+    );
+    return plotSec > 0 ? plotSec + startEndSeconds : 0;
+  }, [jobPaths, machine, jobPathPens, penDrawSpeeds, startEndSeconds]);
+
+  // Only allocate the 7 typed segment arrays when the simulation overlay is actually open.
   const sim = useMemo(
     () =>
-      buildSimulation(
-        jobPaths,
-        machine,
-        undefined,
-        jobPathPens,
-        pens.map((p) => drawSpeedOf(p, machine)),
-      ),
-    [jobPaths, machine, jobPathPens, pens],
+      open
+        ? buildSimulation(jobPaths, machine, undefined, jobPathPens, penDrawSpeeds)
+        : EMPTY_SIMULATION,
+    [open, jobPaths, machine, jobPathPens, penDrawSpeeds],
   );
 
   useEffect(() => {
@@ -91,6 +116,19 @@ export function useSimulation({ jobPaths, jobPathPens, pens, machine }: Options)
     setTime(v);
   }, []);
 
+  const currentPathIndex = useMemo(
+    () => (open && sim.count > 0 ? pathIndexAt(sim, Math.min(time, sim.total)) : 0),
+    [open, sim, time],
+  );
+
+  const scrubToPath = useCallback(
+    (index: number) => {
+      setPlaying(false);
+      setTime(timeAtPathIndex(sim, index));
+    },
+    [sim],
+  );
+
   /** Props for the canvas overlay, or null while the simulation is closed or empty. */
   const overlay = useMemo(
     () =>
@@ -108,11 +146,13 @@ export function useSimulation({ jobPaths, jobPathPens, pens, machine }: Options)
 
   return {
     sim,
+    estimateSeconds,
     open,
     playing,
     time,
     speed,
     showTravel,
+    currentPathIndex,
     setSpeed,
     setShowTravel,
     toggle,
@@ -120,6 +160,7 @@ export function useSimulation({ jobPaths, jobPathPens, pens, machine }: Options)
     playPause,
     restart,
     scrub,
+    scrubToPath,
     overlay,
   };
 }

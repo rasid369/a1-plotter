@@ -127,7 +127,17 @@ export function boxTextLayout(source: TextSource): TextBoxLayout {
       g = gap + (W - total) / (line.words.length - 1);
     }
     line.words.forEach((word, wi) => {
-      const strokes = textPaths(word, { ...source, align: "left" });
+      const wordSource = source.handwriting?.enabled
+        ? {
+            ...source,
+            align: "left" as const,
+            handwriting: {
+              ...source.handwriting,
+              seed: (source.handwriting.seed + i * 97 + wi * 31) | 0,
+            },
+          }
+        : { ...source, align: "left" as const };
+      const strokes = textPaths(word, wordSource);
       for (const st of strokes) {
         paths.push(st.map((p) => ({ x: p.x + x, y: p.y + baseline })));
       }

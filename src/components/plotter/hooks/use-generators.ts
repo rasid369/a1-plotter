@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useState, type RefObject } from "react";
-import { createDerivedObject, newId } from "@/lib/plotter/document";
+import {
+  createDerivedObject,
+  createGeneratorObject,
+  newId,
+} from "@/lib/plotter/document";
 import { boundsOf } from "@/lib/plotter/geometry";
 import {
   GenerationCancelled,
@@ -92,13 +96,13 @@ export function useGenerators({ addObject, latest, showToast }: Options) {
     ) => {
       const { doc: d, selectedIds } = latest.current;
       const area = bedArea();
-      const imgObj = d.objects.find(
-        (o) => selectedIds.includes(o.id) && o.source.type === "trace",
-      );
-      const image =
-        imgObj && imgObj.source.type === "trace"
-          ? (getStoredImage(imgObj.source.imageId) ?? null)
-          : null;
+      const imgObj =
+        d.objects.find(
+          (o) => selectedIds.includes(o.id) && o.source.type === "trace",
+        ) ?? d.objects.find((o) => o.source.type === "trace");
+      const imageId =
+        imgObj && imgObj.source.type === "trace" ? imgObj.source.imageId : undefined;
+      const image = imageId ? (getStoredImage(imageId) ?? null) : null;
       try {
         const { generate } = await import("@/lib/plotter/generators/run");
         const paths = await generate(tool, values, {
@@ -112,7 +116,13 @@ export function useGenerators({ addObject, latest, showToast }: Options) {
           showToast("error", t("The tool produced no lines. Change its parameters."));
           return;
         }
-        addObject(createDerivedObject(t(tool.label), paths));
+        const obj = tool.parametric
+          ? createGeneratorObject(t(tool.label), tool.id, values, opts.size, paths, {
+              imageId,
+              role: tool.defaultRole,
+            })
+          : createDerivedObject(t(tool.label), paths);
+        addObject(obj);
         showToast("info", t("{name} added.", { name: t(tool.label) }));
       } catch (e) {
         if (e instanceof GenerationCancelled) {

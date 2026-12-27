@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useSyncExternalStore } from "react";
+import { parseHexRgb } from "@/lib/plotter/color-separation";
 import {
   TRACE_BASE_MM,
   getImagesVersion,
@@ -98,38 +99,94 @@ function TraceBackdrop({ imageId }: { imageId: string }) {
   );
 }
 
-/** All visible objects, drawn with their pen colour and tip width. Memoised for pan/zoom speed. */
+function hexLuminance(hex: string): number {
+  const [r, g, b] = parseHexRgb(hex);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+const ObjectItem = memo(function ObjectItem({
+  obj,
+  stroke,
+  tip,
+  realisticInk,
+  lightPaper,
+}: {
+  obj: PlotObject;
+  stroke: string;
+  tip: number;
+  realisticInk: boolean;
+  lightPaper: boolean;
+}) {
+  const resolvedStroke =
+    realisticInk && lightPaper && obj.role !== "cut" && hexLuminance(stroke) > 0.78
+      ? "#1e293b"
+      : stroke;
+  return (
+    <g transform={objectMatrix(obj)}>
+      {obj.source.type === "trace" && obj.source.showImage !== false && (
+        <TraceBackdrop imageId={obj.source.imageId} />
+      )}
+      <path
+        d={pathD(obj.rawPaths)}
+        fill="none"
+        stroke={resolvedStroke}
+        strokeDasharray={obj.role === "cut" ? "6 4" : undefined}
+        strokeOpacity={realisticInk && obj.role !== "cut" ? 0.78 : 1}
+        style={{
+          strokeWidth: realisticInk
+            ? `max(0.45px, calc(var(--view-k) * ${tip}px))`
+            : `max(1.4px, calc(var(--view-k) * ${tip}px))`,
+          mixBlendMode:
+            realisticInk && obj.role !== "cut"
+              ? lightPaper
+                ? "multiply"
+                : "screen"
+              : undefined,
+        }}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </g>
+  );
+});
+
+/** All visible objects, drawn with their pen colour and tip width. Memoised per object for drag/pan/zoom speed. */
 export const ObjectsLayer = memo(function ObjectsLayer({
   objects,
   dim,
   penColors,
   penTips,
+  realisticInk = false,
+  paperHex,
 }: {
   objects: PlotObject[];
   dim: boolean;
   penColors: Record<string, string>;
   penTips: Record<string, number>;
+  realisticInk?: boolean;
+  paperHex?: string;
 }) {
+  const lightPaper = paperHex ? hexLuminance(paperHex) > 0.55 : false;
   return (
-    <g opacity={dim ? 0.22 : 1}>
+    <g
+      opacity={dim ? 0.22 : 1}
+      style={realisticInk ? { isolation: "isolate" } : undefined}
+    >
       {objects.map((o) =>
         o.visible && o.rawPaths.length ? (
-          <g key={o.id} transform={objectMatrix(o)}>
-            {o.source.type === "trace" && o.source.showImage !== false && (
-              <TraceBackdrop imageId={o.source.imageId} />
-            )}
-            <path
-              d={pathD(o.rawPaths)}
-              fill="none"
-              stroke={penColors?.[o.penId ?? ""] ?? penColors?.[""] ?? "#d6e0e5"}
-              style={{
-                strokeWidth: `max(1.4px, calc(var(--view-k) * ${penTips?.[o.penId ?? ""] ?? penTips?.[""] ?? 0.4}px))`,
-              }}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          </g>
+          <ObjectItem
+            key={o.id}
+            obj={o}
+            stroke={
+              o.role === "cut"
+                ? "#f97316"
+                : (penColors?.[o.penId ?? ""] ?? penColors?.[""] ?? "#d6e0e5")
+            }
+            tip={penTips?.[o.penId ?? ""] ?? penTips?.[""] ?? 0.4}
+            realisticInk={realisticInk}
+            lightPaper={lightPaper}
+          />
         ) : null,
       )}
     </g>

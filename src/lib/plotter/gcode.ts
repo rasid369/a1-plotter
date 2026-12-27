@@ -1,5 +1,6 @@
 import { BAMBU_CONFIG_BLOCK } from "./bambu-config-block";
 import { boundsOf, dist, pathLength, roundCoord } from "./geometry";
+import { measureGcodeMotion } from "./motion-time";
 import type {
   PlotJobStats,
   PlotterMachineSettings,
@@ -95,6 +96,86 @@ function patchedConfigBlock(machine: PlotterMachineSettings): string {
   return block;
 }
 
+export function formatBambuDuration(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  if (total === 0) return "0s";
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h}h ${m}m ${s}s`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+const PROGRESS_M73_RE = /^M73 P\d+ R\d+$/;
+const HEADER_TIME_RE = /^; model printing time: .*; total estimated time: .*$/;
+
+/**
+ * Computes physics-based move durations (trapezoidal XY travel, cornering XY draw,
+ * Z-hop acceleration, E retract overhead, and G28/G29 homing) across the executable
+ * G-code, then stamps the Bambu Studio timing header and dynamic `M73 P<pct> R<remMin>`.
+ */
+export function stampGcodeTiming(gcode: string): string {
+  const rawLines = gcode.split("\n");
+  const execStart = rawLines.indexOf("; EXECUTABLE_BLOCK_START");
+  const execEnd = rawLines.indexOf("; EXECUTABLE_BLOCK_END");
+  const from = execStart >= 0 ? execStart + 1 : 0;
+  const to = execEnd >= 0 ? execEnd : rawLines.length;
+
+  // Strip any previously stamped M73 progress lines inside the executable block so re-stamping is idempotent.
+  const lines: string[] = [];
+  for (let i = 0; i < rawLines.length; i++) {
+    if (i >= from && i < to && PROGRESS_M73_RE.test(rawLines[i].trim())) continue;
+    lines.push(rawLines[i]);
+  }
+
+  const startIdx = lines.indexOf("; EXECUTABLE_BLOCK_START");
+  const endIdx = lines.indexOf("; EXECUTABLE_BLOCK_END");
+  const scanFrom = startIdx >= 0 ? startIdx + 1 : 0;
+  const scanTo = endIdx >= 0 ? endIdx : lines.length;
+
+  const { seconds, pathCount, pathEndTimes } = measureGcodeMotion(lines, scanFrom, scanTo);
+
+  const totalSec = pathCount > 0 ? seconds : 0;
+  const totalMin = totalSec > 0 ? Math.max(1, Math.ceil(totalSec / 60)) : 0;
+  const durationText = formatBambuDuration(totalSec);
+
+  const out: string[] = [];
+  let lastP = 0;
+  let lastR = totalMin;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (HEADER_TIME_RE.test(line)) {
+      out.push(`; model printing time: ${durationText}; total estimated time: ${durationText}`);
+      continue;
+    }
+    if (i === endIdx) {
+      out.push("M73 P100 R0");
+      out.push(line);
+      continue;
+    }
+    out.push(line);
+    if (i === startIdx) {
+      out.push(`M73 P0 R${totalMin}`);
+      continue;
+    }
+    const atSec = pathEndTimes.get(i);
+    if (atSec !== undefined && totalSec > 0) {
+      const pct = Math.min(99, Math.max(0, Math.floor((atSec / totalSec) * 100)));
+      const remSec = Math.max(0, totalSec - atSec);
+      const remMin = remSec > 0 ? Math.ceil(remSec / 60) : 0;
+      if (pct !== lastP || remMin !== lastR) {
+        out.push(`M73 P${pct} R${remMin}`);
+        lastP = pct;
+        lastR = remMin;
+      }
+    }
+  }
+
+  return out.join("\n");
+}
+
 export function generatePlotterGcode(
   paths: Polyline[],
   machine: PlotterMachineSettings,
@@ -186,5 +267,5 @@ export function generatePlotterGcode(
   lines.push("; EXECUTABLE_BLOCK_END");
   lines.push("");
 
-  return { gcode: lines.join("\n"), stats, warning };
+  return { gcode: stampGcodeTiming(lines.join("\n")), stats, warning };
 }

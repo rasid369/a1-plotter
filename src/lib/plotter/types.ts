@@ -28,10 +28,12 @@ export type PlotterMachineSettings = {
   customProbeX?: number;
   /** Custom Z probe Y in nozzle space, mm. Undefined means the bed centre. */
   customProbeY?: number;
-  /** Shift G-code from pen space to nozzle space using each pen's nozzle distance. Undefined means on. */
+  /** Shift G-code from pen space to nozzle space using each pen's X/Y nozzle offset. Undefined means on. */
   nozzleOffset?: boolean;
-  /** Nozzle to pen distance along Y, mm, for pens that follow the machine. Undefined means the default. */
+  /** Signed nozzle to pen offset along Y, mm (+ front of nozzle, - behind nozzle). Undefined means the default. */
   nozzleDistance?: number;
+  /** Signed nozzle to pen offset along X, mm (+ right of nozzle, - left of nozzle). Undefined means 0. */
+  nozzleOffsetX?: number;
 };
 
 export type PlotJobStats = {
@@ -61,6 +63,16 @@ export type ObjectTransform = {
 export type TextAlign = "left" | "center" | "right" | "justify";
 
 export type TextVAlign = "top" | "middle" | "bottom";
+
+export type HandwritingSettings = {
+  enabled: boolean;
+  /** Natural variation intensity (0 to 100). */
+  amount: number;
+  /** Extra slant angle in degrees (-15 to 25). */
+  slant: number;
+  /** Deterministic seed so letter variations stay stable across reloads. */
+  seed: number;
+};
 
 export type TextSource = {
   type: "text";
@@ -98,6 +110,8 @@ export type TextSource = {
   fillSpacing?: number;
   /** Outline fonts: pen line width in mm, used to keep the ink inside the letter edge. */
   penWidth?: number;
+  /** Single-stroke Hershey fonts: realistic per-character handwriting variation. */
+  handwriting?: HandwritingSettings;
 };
 
 export type TextLayout = "line" | "circle" | "path";
@@ -111,7 +125,18 @@ export type ShapeSource = {
   count: number;
 };
 
-export type TraceMode = "hybrid" | "centerline" | "contour" | "hatch";
+export type TraceMode =
+  | "illustration"
+  | "edges"
+  | "hybrid"
+  | "centerline"
+  | "contour"
+  | "hatch"
+  | "spiral"
+  | "squiggle"
+  | "stipple-tsp"
+  | "cmyk"
+  | "color-match";
 
 export type TraceSettings = {
   mode: TraceMode;
@@ -121,29 +146,69 @@ export type TraceSettings = {
   /** Local (adaptive) threshold for uneven scans. */
   adaptive: boolean;
   invert: boolean;
-  /** Blur radius in pixels applied before thresholding. */
+  /** Gaussian blur sigma in pixels applied before edge/ink detection (0 = off). */
   blur: number;
+  /** Unsharp mask detail boost (0-2) before tracing. */
+  sharpen?: number;
   /** Contrast gain in percent (100 = unchanged). */
   contrast: number;
   /** Remove ink specks and fill holes smaller than this many pixels. */
   despeckle: number;
-  /** Curve smoothing passes. */
+  /** Curve smoothing passes (corner-preserving). */
   smooth: number;
+  /** Corners sharper than this angle (degrees) stay crisp during smoothing. */
+  cornerAngle?: number;
   /** Douglas-Peucker tolerance in pixels. */
   simplify: number;
-  /** Drop paths shorter than this many pixels. */
+  /** Drop isolated paths shorter than this many pixels. */
   minLength: number;
-  /** Remove skeleton branches shorter than this many pixels. */
+  /** Remove skeleton dead-end spurs shorter than this many pixels. */
   spur: number;
-  /** Areas thicker than this (px) are filled with hatching instead of traced as a line. */
+  /** Areas thicker than this (px) are filled with hatching instead of traced as a single line. */
   thickMin: number;
-  /** Spacing of the fill lines inside thick areas, in pixels. */
+  /** Spacing of the fill lines inside thick dark areas, in pixels. */
   fillSpacing: number;
   /** Tonal hatch line spacing in pixels. */
   hatchSpacing: number;
   hatchAngle: number;
   /** Number of tone levels (extra passes rotated). */
   hatchLevels: number;
+  /** Canny edge sensitivity (0-100) used by Edges, Illustration, and Photo Hatch outlines. */
+  edgeDetail?: number;
+  /** In Illustration mode: fill solid black regions with connected zigzag hatching. */
+  darkFill?: boolean;
+  /** In Illustration mode: add lighter hatching on midtone shading (hair, shadows). */
+  midtoneShading?: boolean;
+  /** Upper luminance bound (0-255) for midtone shading in Illustration mode. */
+  midtoneThreshold?: number;
+  /** Line spacing (px) for midtone shading in Illustration mode. */
+  midtoneSpacing?: number;
+  /** In Photo Hatch mode: overlay crisp Canny subject outlines on top of hatching. */
+  includeOutlines?: boolean;
+  /** Brightness cutoff (50-100%) above which paper stays blank in Hatch/Artistic modes. */
+  highlightClip?: number;
+  /** Spiral Portrait: distance between turns (px at reference scale). */
+  spiralSpacing?: number;
+  /** Squiggle Lines: number of scanlines across the image. */
+  squiggleLines?: number;
+  /** Spiral & Squiggle: wave modulation amplitude (0.1 to 1.2). */
+  waveAmplitude?: number;
+  /** Spiral & Squiggle: wave frequency multiplier (0.5 to 4). */
+  waveFrequency?: number;
+  /** Squiggle Lines: join alternating lines into a continuous zigzag path. */
+  squiggleConnect?: boolean;
+  /** Voronoi Stipple / TSP: number of stipple points (200 to 4000). */
+  stippleCount?: number;
+  /** Voronoi Stipple / TSP: Lloyd relaxation passes (0 to 12). */
+  relaxSteps?: number;
+  /** Voronoi Stipple / TSP: connect stipples into a single TSP path vs draw stipple dots. */
+  tspConnect?: boolean;
+  /** CMYK & Color-Match: hatch line spacing (px at reference scale). */
+  colorSpacing?: number;
+  /** CMYK & Color-Match: minimum ink density threshold (0.05 to 0.55). */
+  colorThreshold?: number;
+  /** CMYK: under-color removal / black key strength (0 to 1). */
+  colorGcr?: number;
 };
 
 export type TraceSource = {
@@ -161,6 +226,14 @@ export type CalibrationSource = {
   pattern: CalibrationPattern;
 };
 
+export type GeneratorSource = {
+  type: "generator";
+  toolId: string;
+  params: Record<string, number | string | boolean>;
+  size: number;
+  imageId?: string;
+};
+
 export type ImportSource = { type: "svg" } | { type: "stl" } | { type: "freehand" };
 
 export type ObjectSource =
@@ -168,9 +241,12 @@ export type ObjectSource =
   | TextSource
   | ShapeSource
   | TraceSource
-  | CalibrationSource;
+  | CalibrationSource
+  | GeneratorSource;
 
 export type ObjectKind = ObjectSource["type"];
+
+export type ObjectRole = "draw" | "cut";
 
 export type PlotObject = {
   id: string;
@@ -186,6 +262,8 @@ export type PlotObject = {
   fillSpacing?: number;
   /** How many times this object is drawn (1 to 10). Multiplies the pen and project passes. */
   passes?: number;
+  /** "draw" (default) plots with a pen; "cut" is styled as a cut outline and can export separately. */
+  role?: ObjectRole;
 };
 
 export type PaperPreset = "a4" | "a5" | "a6" | "card" | "square" | "custom";
@@ -213,8 +291,10 @@ export type Pen = {
   downZ?: number;
   /** Tip width in mm. Undefined means the default tip. */
   tipSize?: number;
-  /** Distance from nozzle to pen along Y, mm. Undefined follows the machine. */
+  /** Signed offset from nozzle to pen along Y, mm (+ front, - behind). Undefined follows the machine. */
   nozzleDistance?: number;
+  /** Signed offset from nozzle to pen along X, mm (+ right, - left). Undefined follows the machine. */
+  nozzleOffsetX?: number;
   /** Draw speed for this pen, mm/s. Undefined follows the machine. */
   drawSpeed?: number;
   /** How many times everything drawn with this pen is repeated (1 to 10). */
@@ -246,6 +326,18 @@ export type BedPhotoSettings = {
   opacity: number;
 };
 
+/** Export options for objects marked with role = "cut" (drag knife or separate outline pass). */
+export type CutExportSettings = {
+  /** Also include cut objects inside the main drawing job. */
+  includeInMain?: boolean;
+  /** Optional Z height override for the separate cut export, mm. */
+  downZ?: number;
+  /** Optional feed speed override for the separate cut export, mm/s. */
+  speed?: number;
+  /** Number of passes for the separate cut export (1 to 10). */
+  passes?: number;
+};
+
 export type PlotDocument = {
   name: string;
   objects: PlotObject[];
@@ -254,4 +346,5 @@ export type PlotDocument = {
   hop?: HopSettings;
   repeat?: RepeatSettings;
   bedPhoto?: BedPhotoSettings;
+  cut?: CutExportSettings;
 };

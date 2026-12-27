@@ -1,14 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { textObjectPaths } from "@/lib/plotter/document";
+import {
+  convertGeneratorToPaths,
+  createDerivedObject,
+  newId,
+  textObjectPaths,
+} from "@/lib/plotter/document";
 import { ensureFont, isFontLoaded, isOutlineFontId } from "@/lib/plotter/fonts";
+import { toolById } from "@/lib/plotter/generators/registry";
+import type { ParamValues } from "@/lib/plotter/generators/types";
 import { fitObjectsToRect, printableRect } from "@/lib/plotter/paper";
 import { getPens, penOf } from "@/lib/plotter/pens";
 import { shapePaths } from "@/lib/plotter/shapes";
 import { longestPath } from "@/lib/plotter/text-layout";
 import { isLineText, resizeTextObject } from "@/lib/plotter/text-box";
-import { ensureImage, getStoredImage, tracePathsAsync } from "@/lib/plotter/trace";
+import {
+  ensureColorImage,
+  ensureImage,
+  getStoredImage,
+  traceLayersAsync,
+  tracePathsAsync,
+} from "@/lib/plotter/trace";
 import {
   DEFAULT_OBJECT_TRANSFORM,
   boxBounds,
@@ -16,9 +29,12 @@ import {
   orientedBox,
   placeObject,
   rawCenter,
+  rebase,
   recenterTransform,
+  scaleTransformAroundPivot,
 } from "@/lib/plotter/transform";
 import type {
+  ObjectRole,
   ObjectTransform,
   Pen,
   PlotObject,
@@ -41,7 +57,7 @@ type Options = {
 /** Edits to existing objects: transform, text, shape, image trace, layout and pen assignment. */
 export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
   const t = useT();
-  const { doc, checkpoint, update, updateMany, duplicate, remove } = docApi;
+  const { doc, checkpoint, update, updateMany, duplicate, remove, patchDoc, select } = docApi;
 
   const updateTransform = useCallback(
     (id: string, patch: Partial<ObjectTransform>) =>
@@ -171,33 +187,26 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
   );
 
   const liveTraceRef = useRef(false);
+  const traceTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const [tracingIds, setTracingIds] = useState<string[]>([]);
 
-  const retrace = useCallback(
-    async (
-      id: string,
-      settings: TraceSettings,
-      mode: "step" | "live" | "commit" = "step",
-    ) => {
-      const target = latest.current.doc.objects.find((o) => o.id === id);
-      if (!target || target.source.type !== "trace") return;
-      const imageId = target.source.imageId;
-      const img = getStoredImage(imageId);
-      if (!img) return;
-      if (mode === "step" || (mode === "live" && !liveTraceRef.current))
-        checkpoint();
-      liveTraceRef.current = mode === "live";
-      update(
-        id,
-        (o) =>
-          o.source.type === "trace"
-            ? { ...o, source: { ...o.source, settings } }
-            : o,
-        false,
-      );
+  useEffect(() => {
+    const timers = traceTimerRef.current;
+    return () => {
+      for (const timer of Object.values(timers)) clearTimeout(timer);
+    };
+  }, []);
+
+  const runTraceNow = useCallback(
+    async (id: string, imageId: string, settings: TraceSettings) => {
       setTracingIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
       try {
-        const paths = await tracePathsAsync(id, imageId, settings);
+        const palette = getPens(latest.current.doc).map((p) => ({
+          id: p.id,
+          name: p.name,
+          color: p.color,
+        }));
+        const paths = await tracePathsAsync(id, imageId, settings, palette);
         if (!paths) return;
         update(
           id,
@@ -223,7 +232,46 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
         showToast("error", err instanceof Error ? err.message : String(err));
       }
     },
-    [checkpoint, update, showToast, latest],
+    [latest, update, showToast],
+  );
+
+  const retrace = useCallback(
+    (
+      id: string,
+      settings: TraceSettings,
+      mode: "step" | "live" | "commit" = "step",
+    ) => {
+      const target = latest.current.doc.objects.find((o) => o.id === id);
+      if (!target || target.source.type !== "trace") return;
+      const imageId = target.source.imageId;
+      const img = getStoredImage(imageId);
+      if (!img) return;
+      if (mode === "step" || (mode === "live" && !liveTraceRef.current))
+        checkpoint();
+      liveTraceRef.current = mode === "live";
+      update(
+        id,
+        (o) =>
+          o.source.type === "trace"
+            ? { ...o, source: { ...o.source, settings } }
+            : o,
+        false,
+      );
+      if (traceTimerRef.current[id]) {
+        clearTimeout(traceTimerRef.current[id]);
+        delete traceTimerRef.current[id];
+      }
+      if (mode === "live") {
+        setTracingIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
+        traceTimerRef.current[id] = setTimeout(() => {
+          delete traceTimerRef.current[id];
+          void runTraceNow(id, imageId, settings);
+        }, 90);
+      } else {
+        void runTraceNow(id, imageId, settings);
+      }
+    },
+    [checkpoint, update, latest, runTraceNow],
   );
 
   const setTraceBackdrop = useCallback(
@@ -239,12 +287,290 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
     [update],
   );
 
-  // Source images live in IndexedDB; load them so traces can be redone.
+  /** Splits a traced image into separate aligned plotter layers assigned to distinct pens. */
+  const splitTraceLayers = useCallback(
+    async (id: string) => {
+      const { doc: d } = latest.current;
+      const target = d.objects.find((o) => o.id === id);
+      if (!target || target.source.type !== "trace") return;
+      const imageId = target.source.imageId;
+      if (!getStoredImage(imageId)) return;
+
+      setTracingIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
+      try {
+        const palette = getPens(latest.current.doc).map((p) => ({
+          id: p.id,
+          name: p.name,
+          color: p.color,
+        }));
+        const layers = await traceLayersAsync(imageId, target.source.settings, palette);
+        if (!layers || layers.length < 2) {
+          showToast(
+            "info",
+            t("Only one layer was produced for the current trace settings."),
+          );
+          return;
+        }
+        const curDoc = latest.current.doc;
+        const curTarget = curDoc.objects.find((o) => o.id === id);
+        if (!curTarget || curTarget.source.type !== "trace") return;
+
+        // Assign each layer to its matched pen (color-match) or matching/created color pen (CMYK / semantic layers)
+        const existingPens = getPens(curDoc).map((p) => ({ ...p }));
+        const isColorSep =
+          curTarget.source.settings.mode === "cmyk" ||
+          curTarget.source.settings.mode === "color-match";
+        const usedPenIds = new Set<string>();
+        const layerPens: Pen[] = layers.map((layer, idx) => {
+          if (layer.penId) {
+            const direct = existingPens.find((p) => p.id === layer.penId);
+            if (direct) {
+              usedPenIds.add(direct.id);
+              return direct;
+            }
+          }
+          if (isColorSep) {
+            const want = layer.defaultColor.toLowerCase();
+            const matched = existingPens.find(
+              (p) => p.color.toLowerCase() === want && !usedPenIds.has(p.id),
+            );
+            if (matched) {
+              usedPenIds.add(matched.id);
+              return matched;
+            }
+            const createdPen: Pen = {
+              id: newId(),
+              name: t(layer.label),
+              color: layer.defaultColor,
+            };
+            existingPens.push(createdPen);
+            usedPenIds.add(createdPen.id);
+            return createdPen;
+          }
+          while (existingPens.length <= idx) {
+            const l = layers[existingPens.length];
+            existingPens.push({
+              id: newId(),
+              name: t(l.label),
+              color: l.defaultColor,
+            });
+          }
+          return existingPens[idx];
+        });
+
+        const baseCenter = rawCenter(curTarget.rawPaths);
+        const created = layers.map((layer, idx) => {
+          const alignedTransform = recenterTransform(
+            curTarget.transform,
+            baseCenter,
+            rawCenter(layer.paths),
+          );
+          const placed = placeObject({
+            ...curTarget,
+            rawPaths: layer.paths,
+            transform: alignedTransform,
+          });
+          const pen = layerPens[idx];
+          return createDerivedObject(
+            `${curTarget.name} — ${t(layer.label)}`,
+            placed,
+            pen.id,
+          );
+        });
+
+        const nextObjects: PlotObject[] = [];
+        for (const obj of curDoc.objects) {
+          if (obj.id === id) nextObjects.push(...created);
+          else nextObjects.push(obj);
+        }
+        patchDoc({ objects: nextObjects, pens: existingPens }, true);
+        select(created.map((o) => o.id));
+        showToast(
+          "info",
+          t("Split into {n} pen layers. Press Ctrl+Z to restore the live trace.", {
+            n: created.length,
+          }),
+        );
+      } catch (err) {
+        showToast("error", err instanceof Error ? err.message : String(err));
+      } finally {
+        setTracingIds((ids) => ids.filter((x) => x !== id));
+      }
+    },
+    [latest, patchDoc, select, showToast, t],
+  );
+
+  // Source images live in IndexedDB; load them so traces and Emboss can be redone.
   useEffect(() => {
     for (const o of doc.objects) {
-      if (o.source.type === "trace") void ensureImage(o.source.imageId);
+      if (o.source.type === "trace") {
+        void ensureImage(o.source.imageId);
+        void ensureColorImage(o.source.imageId);
+      }
+      if (o.source.type === "generator" && o.source.imageId) {
+        void ensureImage(o.source.imageId);
+      }
     }
   }, [doc.objects]);
+
+  const genSeqRef = useRef<Record<string, number>>({});
+  const genTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const genCheckpointRef = useRef<Record<string, number>>({});
+  const [generatingIds, setGeneratingIds] = useState<string[]>([]);
+
+  /** Live-edits a parametric generator object's params/size with debounced regeneration. */
+  const updateGenerator = useCallback(
+    (id: string, patch: { params?: ParamValues; size?: number }) => {
+      const target = latest.current.doc.objects.find((o) => o.id === id);
+      if (!target || target.source.type !== "generator") return;
+      const tool = toolById(target.source.toolId);
+      if (!tool) return;
+      const now = Date.now();
+      if (now - (genCheckpointRef.current[id] ?? 0) > 450) {
+        checkpoint();
+      }
+      genCheckpointRef.current[id] = now;
+      const nextSource = {
+        ...target.source,
+        params: patch.params ? { ...patch.params } : target.source.params,
+        size: patch.size ?? target.source.size,
+      };
+      // Update params immediately so controls feel responsive
+      update(
+        id,
+        (o) => (o.source.type === "generator" ? { ...o, source: nextSource } : o),
+        false,
+      );
+      const seq = (genSeqRef.current[id] ?? 0) + 1;
+      genSeqRef.current[id] = seq;
+      if (genTimerRef.current[id]) clearTimeout(genTimerRef.current[id]);
+
+      genTimerRef.current[id] = setTimeout(() => {
+        void (async () => {
+          setGeneratingIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
+          try {
+            const { doc: d, machine: m } = latest.current;
+            const area = d.paper
+              ? printableRect(d.paper, m)
+              : {
+                  x: m.margin,
+                  y: m.margin,
+                  w: Math.max(10, m.bedWidth - 2 * m.margin),
+                  h: Math.max(10, m.bedHeight - 2 * m.margin),
+                };
+            const image = nextSource.imageId
+              ? (getStoredImage(nextSource.imageId) ?? null)
+              : null;
+            const { generate } = await import("@/lib/plotter/generators/run");
+            const paths = await generate(tool, nextSource.params, {
+              image,
+              area,
+              size: nextSource.size,
+              cancelled: () => genSeqRef.current[id] !== seq,
+            });
+            if (genSeqRef.current[id] !== seq || !paths.length) return;
+            const { rawPaths } = rebase(paths);
+            update(
+              id,
+              (o) =>
+                o.source.type === "generator"
+                  ? { ...o, source: nextSource, rawPaths }
+                  : o,
+              false,
+            );
+          } catch {
+            // Keep prior valid paths if transient parameter produces an error or cancellation
+          } finally {
+            setGeneratingIds((ids) => ids.filter((x) => x !== id));
+          }
+        })();
+      }, 80);
+    },
+    [checkpoint, latest, update],
+  );
+
+  const convertGenerator = useCallback(
+    (id: string) => update(id, (o) => convertGeneratorToPaths(o)),
+    [update],
+  );
+
+  const setRole = useCallback(
+    (ids: string[], role: ObjectRole) =>
+      updateMany(ids, (o) => ({
+        ...o,
+        role: role === "cut" ? "cut" : undefined,
+      })),
+    [updateMany],
+  );
+
+  const alignObjects = useCallback(
+    (
+      ids: string[],
+      mode: "left" | "centerH" | "right" | "top" | "centerV" | "bottom" | "distH" | "distV",
+    ) => {
+      const { doc: d } = latest.current;
+      const set = new Set(ids);
+      const objs = d.objects.filter((o) => set.has(o.id) && !o.locked);
+      if (objs.length < 2) return;
+      const boxes = objs.map((o) => ({ obj: o, b: boxBounds(orientedBox(o)) }));
+      const minX = Math.min(...boxes.map((x) => x.b.minX));
+      const maxX = Math.max(...boxes.map((x) => x.b.maxX));
+      const minY = Math.min(...boxes.map((x) => x.b.minY));
+      const maxY = Math.max(...boxes.map((x) => x.b.maxY));
+      const midX = (minX + maxX) / 2;
+      const midY = (minY + maxY) / 2;
+      const delta = new Map<string, { dx: number; dy: number }>();
+
+      if (mode === "distH" && boxes.length >= 3) {
+        const sorted = boxes.slice().sort((a, b) => a.b.minX - b.b.minX);
+        const totalW = sorted.reduce((s, x) => s + (x.b.maxX - x.b.minX), 0);
+        const gap = (maxX - minX - totalW) / (sorted.length - 1);
+        let cursor = minX;
+        for (const item of sorted) {
+          delta.set(item.obj.id, { dx: cursor - item.b.minX, dy: 0 });
+          cursor += item.b.maxX - item.b.minX + gap;
+        }
+      } else if (mode === "distV" && boxes.length >= 3) {
+        const sorted = boxes.slice().sort((a, b) => a.b.minY - b.b.minY);
+        const totalH = sorted.reduce((s, x) => s + (x.b.maxY - x.b.minY), 0);
+        const gap = (maxY - minY - totalH) / (sorted.length - 1);
+        let cursor = minY;
+        for (const item of sorted) {
+          delta.set(item.obj.id, { dx: 0, dy: cursor - item.b.minY });
+          cursor += item.b.maxY - item.b.minY + gap;
+        }
+      } else {
+        for (const { obj, b } of boxes) {
+          let dx = 0;
+          let dy = 0;
+          if (mode === "left") dx = minX - b.minX;
+          else if (mode === "centerH") dx = midX - (b.minX + b.maxX) / 2;
+          else if (mode === "right") dx = maxX - b.maxX;
+          else if (mode === "bottom") dy = minY - b.minY;
+          else if (mode === "centerV") dy = midY - (b.minY + b.maxY) / 2;
+          else if (mode === "top") dy = maxY - b.maxY;
+          delta.set(obj.id, { dx, dy });
+        }
+      }
+
+      updateMany(
+        objs.map((o) => o.id),
+        (o) => {
+          const mv = delta.get(o.id);
+          if (!mv || (mv.dx === 0 && mv.dy === 0)) return o;
+          return {
+            ...o,
+            transform: {
+              ...o.transform,
+              x: o.transform.x + mv.dx,
+              y: o.transform.y + mv.dy,
+            },
+          };
+        },
+      );
+    },
+    [latest, updateMany],
+  );
 
   const centerObjects = useCallback(
     (ids: string[]) => {
@@ -281,7 +607,7 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
     (id: string) => {
       const { doc: d, machine: m } = latest.current;
       const obj = d.objects.find((o) => o.id === id);
-      if (!obj) return;
+      if (!obj || obj.locked) return;
       const placed = placeObject(obj);
       if (!placed.length) return;
       const f = fitScalePercent(placed, m) / 100;
@@ -320,6 +646,116 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
       });
     },
     [update, latest],
+  );
+
+  const moveObjectsCenter = useCallback(
+    (ids: string[], target: { x?: number; y?: number }) => {
+      const { doc: d } = latest.current;
+      const set = new Set(ids);
+      const objs = d.objects.filter((o) => set.has(o.id) && !o.locked);
+      if (!objs.length) return;
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const o of objs) {
+        const b = boxBounds(orientedBox(o));
+        minX = Math.min(minX, b.minX);
+        minY = Math.min(minY, b.minY);
+        maxX = Math.max(maxX, b.maxX);
+        maxY = Math.max(maxY, b.maxY);
+      }
+      const dx = target.x !== undefined ? target.x - (minX + maxX) / 2 : 0;
+      const dy = target.y !== undefined ? target.y - (minY + maxY) / 2 : 0;
+      if (dx === 0 && dy === 0) return;
+      updateMany(
+        objs.map((o) => o.id),
+        (o) => ({
+          ...o,
+          transform: {
+            ...o.transform,
+            x: o.transform.x + dx,
+            y: o.transform.y + dy,
+          },
+        }),
+      );
+    },
+    [latest, updateMany],
+  );
+
+  const scaleObjects = useCallback(
+    (ids: string[], fx: number, fy: number) => {
+      if (!Number.isFinite(fx) || !Number.isFinite(fy) || fx <= 0 || fy <= 0) return;
+      const { doc: d } = latest.current;
+      const set = new Set(ids);
+      const objs = d.objects.filter((o) => set.has(o.id) && !o.locked);
+      if (!objs.length) return;
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const o of objs) {
+        const b = boxBounds(orientedBox(o));
+        minX = Math.min(minX, b.minX);
+        minY = Math.min(minY, b.minY);
+        maxX = Math.max(maxX, b.maxX);
+        maxY = Math.max(maxY, b.maxY);
+      }
+      const pivot = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+      updateMany(
+        objs.map((o) => o.id),
+        (o) => ({
+          ...o,
+          transform: scaleTransformAroundPivot(o.transform, pivot, fx, fy),
+        }),
+      );
+    },
+    [latest, updateMany],
+  );
+
+  const fitObjects = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 1) {
+        fitObject(ids[0]);
+        return;
+      }
+      const { doc: d, machine: m } = latest.current;
+      const set = new Set(ids);
+      const objs = d.objects.filter((o) => set.has(o.id) && !o.locked);
+      if (!objs.length) return;
+      const placed = objs.flatMap((o) => placeObject(o));
+      if (!placed.length) return;
+      const f = fitScalePercent(placed, m) / 100;
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const o of objs) {
+        const b = boxBounds(orientedBox(o));
+        minX = Math.min(minX, b.minX);
+        minY = Math.min(minY, b.minY);
+        maxX = Math.max(maxX, b.maxX);
+        maxY = Math.max(maxY, b.maxY);
+      }
+      const pivot = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+      const dx = m.bedWidth / 2 - pivot.x;
+      const dy = m.bedHeight / 2 - pivot.y;
+      updateMany(
+        objs.map((o) => o.id),
+        (o) => {
+          const scaled = scaleTransformAroundPivot(o.transform, pivot, f, f);
+          return {
+            ...o,
+            transform: {
+              ...scaled,
+              x: scaled.x + dx,
+              y: scaled.y + dy,
+            },
+          };
+        },
+      );
+    },
+    [fitObject, latest, updateMany],
   );
 
   const duplicateIds = useCallback(
@@ -383,19 +819,28 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
 
   return {
     updateTransform,
+    moveObjectsCenter,
+    scaleObjects,
     updateText,
     updateShape,
+    updateGenerator,
+    convertGenerator,
+    generatingIds,
     retrace,
     setTraceBackdrop,
+    splitTraceLayers,
     tracingIds,
     centerObjects,
+    alignObjects,
     fitObject,
+    fitObjects,
     duplicateIds,
     removeIds,
     patchObject,
     onTransformFromCanvas,
     assignPen,
     setPasses,
+    setRole,
     fitToPaper,
   };
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Box,
   CalendarDays,
   Circle,
   Copy,
@@ -17,6 +18,7 @@ import {
   Play,
   Route,
   Ruler,
+  Scissors,
   Shapes,
   Spline,
   Sparkles,
@@ -49,6 +51,8 @@ const CATEGORY_ICONS: Record<GeneratorCategoryId, LucideIcon> = {
   structure: LayoutGrid,
   sheets: CalendarDays,
   generative: Sparkles,
+  threed: Box,
+  cut: Scissors,
 };
 
 const SHAPE_ICONS: Record<ShapeKind, LucideIcon> = {
@@ -243,7 +247,7 @@ export function ToolRail({
       </div>
 
       <Sep />
-      <RailButton icon={Upload} label={t("Import SVG, STL or image")} shortcut="Ctrl+I" onClick={onImport} />
+      <RailButton icon={Upload} label={t("Import SVG, DXF, STL or image")} shortcut="Ctrl+I" onClick={onImport} />
 
       <div ref={calibRef} className="shrink-0">
         <RailButton

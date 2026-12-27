@@ -1,3 +1,4 @@
+import type { UnreachableZones } from "@/lib/plotter/pens";
 import {
   boxBounds,
   orientedBox,
@@ -54,13 +55,13 @@ export function selectionBounds(objs: PlotObject[]): Bounds {
 }
 
 /**
- * Objects that leave the bed ("bed") or only the margin ("margin"). The strip at the top
- * that the pen cannot reach counts as outside the bed.
+ * Objects that leave the bed ("bed") or only the margin ("margin"). Any edge strip
+ * that the pen cannot reach (top/bottom/left/right) counts as outside the bed.
  */
 export function findOutOfBounds(
   objects: PlotObject[],
   machine: Pick<PlotterMachineSettings, "bedWidth" | "bedHeight" | "margin">,
-  unreachableMm: number,
+  unreachable: UnreachableZones,
 ): Map<string, "bed" | "margin"> {
   const warn = new Map<string, "bed" | "margin">();
   const m = machine.margin;
@@ -69,10 +70,10 @@ export function findOutOfBounds(
     if (!o.visible || !o.rawPaths.length) continue;
     const b = boxBounds(orientedBox(o));
     if (
-      b.minX < -eps ||
-      b.minY < -eps ||
-      b.maxX > machine.bedWidth + eps ||
-      b.maxY > machine.bedHeight - unreachableMm + eps
+      b.minX < unreachable.left - eps ||
+      b.minY < unreachable.bottom - eps ||
+      b.maxX > machine.bedWidth - unreachable.right + eps ||
+      b.maxY > machine.bedHeight - unreachable.top + eps
     ) {
       warn.set(o.id, "bed");
     } else if (
@@ -231,4 +232,28 @@ export function gizmoGeometry(
   const rotOffsetMm = 26 / viewK;
   const rot = local(0, hh + rotOffsetMm);
   return { corners, handles, top, rot };
+}
+
+/**
+ * Screen-space layout of the multi-selection resize gizmo around an axis-aligned
+ * group bounding box (8 resize handles, no rotation handle).
+ */
+export function groupGizmoGeometry(
+  bounds: Bounds,
+  toScreen: (p: Point) => Point,
+) {
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cy = (bounds.minY + bounds.maxY) / 2;
+  const rawW = bounds.maxX - bounds.minX;
+  const rawH = bounds.maxY - bounds.minY;
+  const hw = Math.max(rawW / 2, 0.25);
+  const hh = Math.max(rawH / 2, 0.25);
+  const flat = rawH < 1e-6;
+  const thin = rawW < 1e-6;
+  const pt = (x: number, y: number): Point => toScreen({ x: cx + x, y: cy + y });
+  const corners = [pt(-hw, -hh), pt(hw, -hh), pt(hw, hh), pt(-hw, hh)];
+  const handles = (Object.keys(HANDLE_DIR) as ResizeHandle[])
+    .filter((h) => !(flat && HANDLE_DIR[h][1] !== 0) && !(thin && HANDLE_DIR[h][0] !== 0))
+    .map((h) => ({ id: h, p: pt(HANDLE_DIR[h][0] * hw, HANDLE_DIR[h][1] * hh) }));
+  return { corners, handles, top: null as Point | null, rot: null as Point | null };
 }

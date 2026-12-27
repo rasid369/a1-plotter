@@ -15,10 +15,12 @@ import {
   outlineWordGap,
   type OutlineTextOptions,
 } from "./outline-text";
-import type { Polyline } from "./types";
+import type { HandwritingSettings, Polyline } from "./types";
 
 /** Everything the text engine reads from a text source. */
-export type EngineTextOptions = OutlineTextOptions;
+export type EngineTextOptions = OutlineTextOptions & {
+  handwriting?: HandwritingSettings;
+};
 
 function outlineFontFor(id: string) {
   if (!isOutlineFontId(id)) return null;

@@ -151,3 +151,34 @@ export function rebase(paths: Polyline[]): {
     transform: { ...DEFAULT_OBJECT_TRANSFORM, x: c.x, y: c.y },
   };
 }
+
+/**
+ * Scales an object transform around a shared bed-space pivot by `(fx, fy)`.
+ * Preserves relative positions across multi-layer selections and maps non-uniform
+ * bed-space scale factors cleanly onto rotated object axes.
+ */
+export function scaleTransformAroundPivot(
+  t: ObjectTransform,
+  pivot: Point,
+  fx: number,
+  fy: number,
+): ObjectTransform {
+  const safeFx = Number.isFinite(fx) && fx > 0 ? fx : 1;
+  const safeFy = Number.isFinite(fy) && fy > 0 ? fy : 1;
+  let localFx = safeFx;
+  let localFy = safeFy;
+  if (Math.abs(safeFx - safeFy) > 1e-9 && t.rotationDeg) {
+    const rad = (t.rotationDeg * Math.PI) / 180;
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    localFx = Math.hypot(safeFx * c, safeFy * s);
+    localFy = Math.hypot(-safeFx * s, safeFy * c);
+  }
+  return {
+    ...t,
+    x: pivot.x + (t.x - pivot.x) * safeFx,
+    y: pivot.y + (t.y - pivot.y) * safeFy,
+    scaleX: Math.max(0.1, t.scaleX * localFx),
+    scaleY: Math.max(0.1, t.scaleY * localFy),
+  };
+}

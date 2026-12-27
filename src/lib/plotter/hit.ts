@@ -1,21 +1,35 @@
-import { orientedBox, placeObject, rotatePoint } from "./transform";
+import { orientedBox, rawCenter, rotatePoint } from "./transform";
 import type { PlotObject, Point } from "./types";
 
-function distToSegment(p: Point, a: Point, b: Point): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
+function distSqToSegment(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
   const len2 = dx * dx + dy * dy;
-  let t = len2 === 0 ? 0 : ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2;
-  t = Math.max(0, Math.min(1, t));
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  let t = len2 === 0 ? 0 : ((px - ax) * dx + (py - ay) * dy) / len2;
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+  const ex = px - (ax + t * dx);
+  const ey = py - (ay + t * dy);
+  return ex * ex + ey * ey;
 }
 
 /**
  * Topmost object whose strokes are within `tol` mm of the point. When no stroke is
  * close, falls back to the smallest object whose oriented box contains the point.
+ *
+ * Evaluates distances in each object's unrotated scaled-local frame (isometric to
+ * world mm) so zero temporary Point/Polyline objects are allocated per click.
  */
 export function hitTest(objects: PlotObject[], p: Point, tol: number): string | null {
   let fallback: { id: string; area: number } | null = null;
+  const tol2 = tol * tol;
 
   for (let i = objects.length - 1; i >= 0; i--) {
     const obj = objects[i];
@@ -27,9 +41,33 @@ export function hitTest(objects: PlotObject[], p: Point, tol: number): string | 
     );
     if (Math.abs(rel.x) > box.hw + tol || Math.abs(rel.y) > box.hh + tol) continue;
 
-    for (const path of placeObject(obj)) {
+    const c = rawCenter(obj.rawPaths);
+    const tr = obj.transform;
+    const sx = (tr.scaleX / 100) * (tr.flipX ? -1 : 1);
+    const sy = (tr.scaleY / 100) * (tr.flipY ? -1 : 1);
+    const rx = rel.x;
+    const ry = rel.y;
+
+    for (let pi = 0; pi < obj.rawPaths.length; pi++) {
+      const path = obj.rawPaths[pi];
+      if (path.length < 2) continue;
+      let ax = (path[0].x - c.x) * sx;
+      let ay = (path[0].y - c.y) * sy;
       for (let k = 1; k < path.length; k++) {
-        if (distToSegment(p, path[k - 1], path[k]) <= tol) return obj.id;
+        const bx = (path[k].x - c.x) * sx;
+        const by = (path[k].y - c.y) * sy;
+        // Fast segment AABB rejection before computing squared distance
+        if (
+          rx >= (ax < bx ? ax : bx) - tol &&
+          rx <= (ax > bx ? ax : bx) + tol &&
+          ry >= (ay < by ? ay : by) - tol &&
+          ry <= (ay > by ? ay : by) + tol &&
+          distSqToSegment(rx, ry, ax, ay, bx, by) <= tol2
+        ) {
+          return obj.id;
+        }
+        ax = bx;
+        ay = by;
       }
     }
     const area = Math.max(box.hw, 0.5) * Math.max(box.hh, 0.5);

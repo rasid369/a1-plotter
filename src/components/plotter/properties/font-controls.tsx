@@ -1,12 +1,32 @@
 "use client";
 
-import { TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
-import { DEFAULT_HERSHEY_FONT, HERSHEY_FONTS, fontChart, isChartFont } from "@/lib/plotter/hershey";
-import { BUILTIN_OUTLINE_FONTS, FALLBACK_OUTLINE_FONT, addUserFont, deleteUserFont, ensureFont, isOutlineFontId, listUserFonts, type FontInfo } from "@/lib/plotter/fonts";
+import {
+  BUILTIN_OUTLINE_FONTS,
+  FALLBACK_OUTLINE_FONT,
+  addUserFont,
+  deleteUserFont,
+  ensureFont,
+  isOutlineFontId,
+  listUserFonts,
+  type FontInfo,
+} from "@/lib/plotter/fonts";
+import {
+  DEFAULT_HERSHEY_FONT,
+  HERSHEY_FONTS,
+  fontChart,
+  isChartFont,
+} from "@/lib/plotter/hershey";
 import type { TextSource } from "@/lib/plotter/types";
-import { ActionButton, FieldLabel, NumberField, SegButtons, SelectField } from "../editor-ui";
+import {
+  StudioAlert,
+  StudioButton,
+  StudioFieldLabel,
+  StudioNumberField,
+  StudioSegButtons,
+  StudioSelectField,
+} from "../inspector-card";
 
 function FontChart({
   font,
@@ -18,16 +38,16 @@ function FontChart({
   const t = useT();
   const entries = fontChart(font);
   return (
-    <div>
-      <FieldLabel>{t("Glyph map (click to insert)")}</FieldLabel>
-      <div className="grid max-h-44 grid-cols-8 gap-1 overflow-y-auto rounded-lg border border-[var(--editor-line)] bg-[var(--editor-bg)] p-1.5">
+    <div className="space-y-1">
+      <StudioFieldLabel label={t("Glyph map (click to insert)")} />
+      <div className="editor-scroll grid max-h-44 grid-cols-8 gap-1 overflow-y-auto rounded-lg bg-[#080c0f] p-1.5 ring-1 ring-inset ring-white/[0.08]">
         {entries.map((e) => (
           <button
             key={e.ch}
             type="button"
             title={t("Key {ch}", { ch: e.ch })}
             onClick={() => onPick(e.ch)}
-            className="relative flex aspect-square items-center justify-center rounded border border-transparent text-[var(--editor-text)] hover:border-[var(--editor-accent)]"
+            className="relative flex aspect-square items-center justify-center rounded border border-transparent text-[var(--editor-text)] transition-colors hover:border-[var(--editor-accent)]/60 hover:bg-white/[0.05]"
           >
             <svg
               viewBox={`-2 -6 ${e.advance + 4} 38`}
@@ -69,6 +89,7 @@ export function FontControls({
   const lastOutline = useRef(FALLBACK_OUTLINE_FONT);
   const lastStroke = useRef(DEFAULT_HERSHEY_FONT);
   const fileRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     if (outline) lastOutline.current = source.font;
     else lastStroke.current = source.font;
@@ -94,7 +115,9 @@ export function FontControls({
       await ensureFont(FALLBACK_OUTLINE_FONT);
       setNote({
         kind: "warn",
-        text: t("The font was not found on this device and was replaced with Roboto. Upload it again if needed."),
+        text: t(
+          "The font was not found on this device and was replaced with Roboto. Upload it again if needed.",
+        ),
       });
       setBusy(false);
       onChange({ font: FALLBACK_OUTLINE_FONT, ...extra });
@@ -112,7 +135,9 @@ export function FontControls({
       if (alive && !ok) {
         setNote({
           kind: "warn",
-          text: t("The font was not found on this device and was replaced with Roboto. Upload it again if needed."),
+          text: t(
+            "The font was not found on this device and was replaced with Roboto. Upload it again if needed.",
+          ),
         });
       }
     });
@@ -144,7 +169,9 @@ export function FontControls({
     setBusy(false);
     setNote({
       kind: "info",
-      text: t("Font {name} was added and saved in this browser.", { name: res.font.name }),
+      text: t("Font {name} was added and saved in this browser.", {
+        name: res.font.name,
+      }),
     });
     onChange({ font: res.font.id });
   };
@@ -166,7 +193,7 @@ export function FontControls({
 
   return (
     <>
-      <SegButtons
+      <StudioSegButtons
         label={t("Font type")}
         value={outline ? "outline" : "stroke"}
         options={[
@@ -179,7 +206,7 @@ export function FontControls({
       />
       {!outline ? (
         <>
-          <SelectField
+          <StudioSelectField
             id="t-font"
             label={t("Single-stroke font (Hershey)")}
             value={source.font}
@@ -195,7 +222,7 @@ export function FontControls({
         </>
       ) : (
         <>
-          <SelectField
+          <StudioSelectField
             id="t-font"
             label={t("Normal font")}
             value={source.font}
@@ -208,18 +235,18 @@ export function FontControls({
             ]}
             onChange={(v) => void apply(v)}
           />
-          <div className="flex gap-2">
-            <ActionButton
+          <div className="flex gap-1.5">
+            <StudioButton
               onClick={() => fileRef.current?.click()}
               disabled={busy}
               className="flex-1"
             >
               {t("Upload font...")}
-            </ActionButton>
+            </StudioButton>
             {isUser && (
-              <ActionButton tone="danger" onClick={() => void removeFont()}>
+              <StudioButton tone="danger" onClick={() => void removeFont()}>
                 {t("Delete")}
-              </ActionButton>
+              </StudioButton>
             )}
             <input
               ref={fileRef}
@@ -233,8 +260,18 @@ export function FontControls({
               }}
             />
           </div>
-          <SegButtons
+          <StudioSegButtons
             label={t("How letters are drawn")}
+            hint={
+              source.penWidth !== undefined
+                ? t(
+                    "Outlines are pulled inward by half the pen tip size ({tip} mm) so the ink does not go past the letter edge.",
+                    { tip: source.penWidth },
+                  )
+                : t(
+                    "Set the pen tip size in the Machine tab (Pens section) so outlines are compensated and the fill spacing follows the pen.",
+                  )
+            }
             value={render}
             options={[
               { value: "outline", label: t("Outline") },
@@ -243,9 +280,10 @@ export function FontControls({
             onChange={(v) => onChange({ render: v })}
           />
           {render === "fill" && (
-            <NumberField
+            <StudioNumberField
               id="t-fillgap"
               label={t("Fill spacing")}
+              scrubTitle={t("Drag horizontally to adjust")}
               value={source.fillSpacing ?? source.penWidth ?? 0.4}
               suffix="mm"
               step={0.05}
@@ -254,30 +292,14 @@ export function FontControls({
               onCommit={(v) => onChange({ fillSpacing: v })}
             />
           )}
-          <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
-            {source.penWidth !== undefined
-              ? t(
-                  "Outlines are pulled inward by half the pen tip size ({tip} mm) so the ink does not go past the letter edge.",
-                  { tip: source.penWidth },
-                )
-              : t(
-                  "Set the pen tip size in the Machine tab (Pens section) so outlines are compensated and the fill spacing follows the pen.",
-                )}
-          </p>
         </>
       )}
-      {note && (
-        <p
-          className={
-            note.kind === "warn"
-              ? "flex items-start gap-1.5 text-[11px] leading-relaxed text-[var(--editor-warn,#f59e0b)]"
-              : "text-[11px] leading-relaxed text-[var(--editor-muted)]"
-          }
-        >
-          {note.kind === "warn" && <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />}
-          {note.text}
-        </p>
-      )}
+      {note &&
+        (note.kind === "warn" ? (
+          <StudioAlert tone="warn">{note.text}</StudioAlert>
+        ) : (
+          <StudioAlert tone="success">{note.text}</StudioAlert>
+        ))}
     </>
   );
 }

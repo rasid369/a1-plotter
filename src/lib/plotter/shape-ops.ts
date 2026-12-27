@@ -5,7 +5,7 @@ import type { Point, Polyline } from "./types";
 const SCALE = 1000;
 const CLOSE_EPS = 0.05;
 
-export type BooleanOp = "union" | "difference" | "intersection";
+export type BooleanOp = "union" | "difference" | "intersection" | "xor";
 export type FillKind = "lines" | "grid" | "spiral" | "hexagon";
 export type JoinKind = "round" | "miter" | "square";
 
@@ -65,7 +65,9 @@ export function booleanOp(sets: Polyline[][], op: BooleanOp): Polyline[] {
         ? ClipperLib.ClipType.ctUnion
         : op === "difference"
           ? ClipperLib.ClipType.ctDifference
-          : ClipperLib.ClipType.ctIntersection;
+          : op === "xor"
+            ? ClipperLib.ClipType.ctXor
+            : ClipperLib.ClipType.ctIntersection;
     c.Execute(
       type,
       next,

@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize, Minus, Plus } from "lucide-react";
+import { Droplets, Maximize, Minus, Plus } from "lucide-react";
 import {
   type CSSProperties,
   useCallback,
@@ -15,8 +15,15 @@ import { textObjectPaths } from "@/lib/plotter/document";
 import { hitTest } from "@/lib/plotter/hit";
 import { isLineText, resizeTextObject } from "@/lib/plotter/text-box";
 import type { Rect } from "@/lib/plotter/paper";
+import type { UnreachableZones } from "@/lib/plotter/pens";
 import type { Simulation } from "@/lib/plotter/simulate";
-import { boxCorners, orientedBox, rawSize, rotatePoint } from "@/lib/plotter/transform";
+import {
+  boxCorners,
+  orientedBox,
+  rawSize,
+  rotatePoint,
+  scaleTransformAroundPivot,
+} from "@/lib/plotter/transform";
 import type {
   Bounds,
   ObjectTransform,
@@ -35,6 +42,7 @@ import {
   type ResizeHandle,
   findOutOfBounds,
   gizmoGeometry,
+  groupGizmoGeometry,
   marqueeHits,
   normalizeDeg,
   resizeFromHandle,
@@ -68,6 +76,16 @@ type Drag =
       rawW: number;
       rawH: number;
       obj0: PlotObject;
+      checkpointed: boolean;
+    }
+  | {
+      type: "scaleGroup";
+      ids: string[];
+      handle: ResizeHandle;
+      anchor: Point;
+      w0: number;
+      h0: number;
+      orig: Map<string, ObjectTransform>;
       checkpointed: boolean;
     }
   | { type: "rotate"; id: string; center: Point; checkpointed: boolean }
@@ -106,8 +124,8 @@ type Props = {
   paperFillOpacity: number;
   penColors: Record<string, string>;
   penTips: Record<string, number>;
-  /** Height of the strip at the top of the bed the pen cannot reach, mm. */
-  unreachableMm: number;
+  /** Unreachable strips around the four edges of the bed, mm. */
+  unreachable: UnreachableZones;
   customProbe: { x: number; y: number } | null;
   onCustomProbe?: (point: { x: number; y: number }) => void;
   lockRatio: boolean;
@@ -140,7 +158,7 @@ export function CanvasEditor({
   paperFillOpacity,
   penColors,
   penTips,
-  unreachableMm,
+  unreachable,
   customProbe,
   onCustomProbe,
   lockRatio,
@@ -157,12 +175,34 @@ export function CanvasEditor({
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const [realisticInk, setRealisticInk] = useState(false);
   const [view, setView] = useState<ViewState>({ k: 3, tx: 0, ty: 0 });
   const viewRef = useRef(view);
+  const viewRafRef = useRef<number | null>(null);
+  const pendingViewRef = useRef<ViewState | null>(null);
+  const scheduleView = useCallback((next: ViewState) => {
+    viewRef.current = next;
+    pendingViewRef.current = next;
+    if (viewRafRef.current !== null) return;
+    viewRafRef.current = requestAnimationFrame(() => {
+      viewRafRef.current = null;
+      const v = pendingViewRef.current;
+      if (v) {
+        pendingViewRef.current = null;
+        setView(v);
+      }
+    });
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (viewRafRef.current !== null) cancelAnimationFrame(viewRafRef.current);
+    };
+  }, []);
   useEffect(() => {
     viewRef.current = view;
-  });
-  const [cursor, setCursor] = useState<Point | null>(null);
+  }, [view]);
+  const cursorReadoutRef = useRef<HTMLSpanElement>(null);
+  const [polyCursor, setPolyCursor] = useState<Point | null>(null);
   const [preview, setPreview] = useState<Preview>({});
   const [polyPts, setPolyPts] = useState<Point[]>([]);
   const [measure, setMeasure] = useState<{ a: Point; b: Point } | null>(null);
@@ -171,6 +211,7 @@ export function CanvasEditor({
   if (prevTool !== tool) {
     setPrevTool(tool);
     setPolyPts([]);
+    setPolyCursor(null);
     setMeasure(null);
   }
   const [spaceDown, setSpaceDown] = useState(false);
@@ -260,11 +301,11 @@ export function CanvasEditor({
       const k = Math.min(80, Math.max(0.5, v.k * factor));
       const mmX = (sx - v.tx) / v.k;
       const mmY = (v.ty - sy) / v.k;
-      setView({ k, tx: sx - mmX * k, ty: sy + mmY * k });
+      scheduleView({ k, tx: sx - mmX * k, ty: sy + mmY * k });
     };
     svg.addEventListener("wheel", onWheel, { passive: false });
     return () => svg.removeEventListener("wheel", onWheel);
-  }, []);
+  }, [scheduleView]);
 
   const toMm = (clientX: number, clientY: number): Point => {
     const rect = svgRef.current!.getBoundingClientRect();
@@ -278,8 +319,8 @@ export function CanvasEditor({
   );
 
   const outOfBounds = useMemo(
-    () => findOutOfBounds(objects, machine, unreachableMm),
-    [objects, machine, unreachableMm],
+    () => findOutOfBounds(objects, machine, unreachable),
+    [objects, machine, unreachable],
   );
 
   function startPinch() {
@@ -420,6 +461,27 @@ export function CanvasEditor({
       }
       return;
     }
+    if (handle && handle !== "rot" && selectedObjects.length > 1) {
+      const scalable = selectedObjects.filter((o) => !o.locked && o.rawPaths.length > 0);
+      if (!scalable.length) return;
+      const b = selectionBounds(scalable);
+      const w0 = b.maxX - b.minX;
+      const h0 = b.maxY - b.minY;
+      const cx = (b.minX + b.maxX) / 2;
+      const cy = (b.minY + b.maxY) / 2;
+      const [dx, dy] = HANDLE_DIR[handle];
+      drag.current = {
+        type: "scaleGroup",
+        ids: scalable.map((o) => o.id),
+        handle,
+        anchor: { x: cx - (dx * w0) / 2, y: cy - (dy * h0) / 2 },
+        w0,
+        h0,
+        orig: new Map(scalable.map((o) => [o.id, { ...o.transform }])),
+        checkpointed: false,
+      };
+      return;
+    }
 
     const tol = 7 / view.k;
     const hitId = hitTest(objects, mm, tol);
@@ -463,7 +525,7 @@ export function CanvasEditor({
       const p = pinch.current;
       const k = Math.min(80, Math.max(0.5, p.k * (dist / Math.max(1, p.dist))));
       const rect = svgRef.current!.getBoundingClientRect();
-      setView({
+      scheduleView({
         k,
         tx: mid.x - rect.left - p.mm.x * k,
         ty: mid.y - rect.top + p.mm.y * k,
@@ -472,14 +534,25 @@ export function CanvasEditor({
     }
 
     const mm = toMm(e.clientX, e.clientY);
-    setCursor(mm);
+    if (cursorReadoutRef.current) {
+      cursorReadoutRef.current.textContent = `X ${mm.x.toFixed(1)}  Y ${mm.y.toFixed(1)} mm`;
+    }
+    if (tool === "polyline" && polyPts.length > 0) {
+      setPolyCursor(mm);
+    }
     const d = drag.current;
     if (!d) return;
 
     switch (d.type) {
-      case "pan":
-        setView((v) => ({ ...v, tx: d.tx0 + e.clientX - d.sx, ty: d.ty0 + e.clientY - d.sy }));
+      case "pan": {
+        const v = viewRef.current;
+        scheduleView({
+          k: v.k,
+          tx: d.tx0 + e.clientX - d.sx,
+          ty: d.ty0 + e.clientY - d.sy,
+        });
         break;
+      }
 
       case "move": {
         let dx = mm.x - d.startMm.x;
@@ -559,6 +632,32 @@ export function CanvasEditor({
             scaleY: d.rawH > 1e-9 ? Math.max(0.1, (newH / d.rawH) * 100) : o.transform.scaleY,
           },
         }));
+        break;
+      }
+
+      case "scaleGroup": {
+        const { newW, newH } = resizeFromHandle({
+          mm,
+          anchor: d.anchor,
+          rotationDeg: 0,
+          handle: d.handle,
+          w0: d.w0,
+          h0: d.h0,
+          shift: e.shiftKey,
+          lockRatio,
+        });
+        const fx = d.w0 > 1e-9 ? newW / d.w0 : 1;
+        const fy = d.h0 > 1e-9 ? newH / d.h0 : 1;
+        if (!d.checkpointed) {
+          onCheckpoint();
+          d.checkpointed = true;
+        }
+        onTransform(d.ids, (o) => {
+          const t0 = d.orig.get(o.id);
+          return t0
+            ? { ...o, transform: scaleTransformAroundPivot(t0, d.anchor, fx, fy) }
+            : o;
+        });
         break;
       }
 
@@ -674,10 +773,20 @@ export function CanvasEditor({
   }
 
   const sel = selectedObjects.length === 1 && !selectedObjects[0].locked ? selectedObjects[0] : null;
+  const scalableMulti = useMemo(
+    () =>
+      selectedObjects.length > 1
+        ? selectedObjects.filter((o) => !o.locked && o.rawPaths.length > 0)
+        : [],
+    [selectedObjects],
+  );
   const gizmo = useMemo(() => {
-    if (!sel || !sel.rawPaths.length) return null;
-    return gizmoGeometry(sel, toScreen, view.k);
-  }, [sel, toScreen, view.k]);
+    if (sel && sel.rawPaths.length) return gizmoGeometry(sel, toScreen, view.k);
+    if (scalableMulti.length > 0) {
+      return groupGizmoGeometry(selectionBounds(scalableMulti), toScreen);
+    }
+    return null;
+  }, [sel, scalableMulti, toScreen, view.k]);
 
   const cursorStyle = spaceDown || tool === "pan"
     ? "grab"
@@ -708,7 +817,12 @@ export function CanvasEditor({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onPointerLeave={() => setCursor(null)}
+        onPointerLeave={() => {
+          if (cursorReadoutRef.current) {
+            cursorReadoutRef.current.textContent = "X -  Y - mm";
+          }
+          if (polyCursor) setPolyCursor(null);
+        }}
         role="application"
         aria-label={t("A1 bed canvas 256 x 256 mm")}
       >
@@ -750,7 +864,7 @@ export function CanvasEditor({
           ))}
           {paper && (
             <g>
-              <rect x={paper.outer.x} y={paper.outer.y} width={paper.outer.w} height={paper.outer.h} fill={paper.color} fillOpacity={paperFillOpacity} stroke="rgba(120,130,140,0.7)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              <rect x={paper.outer.x} y={paper.outer.y} width={paper.outer.w} height={paper.outer.h} fill={paper.color} fillOpacity={realisticInk ? (bedPhoto ? 0.6 : 0.92) : paperFillOpacity} stroke="rgba(120,130,140,0.7)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
               <rect x={paper.inner.x} y={paper.inner.y} width={paper.inner.w} height={paper.inner.h} fill="none" stroke="rgba(251,191,36,0.55)" strokeDasharray="3 3" strokeWidth={1} vectorEffect="non-scaling-stroke" />
             </g>
           )}
@@ -766,16 +880,64 @@ export function CanvasEditor({
             vectorEffect="non-scaling-stroke"
           />
           <rect x={0} y={0} width={bw} height={bh} fill="none" stroke="var(--editor-line-strong)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-          {unreachableMm > 0 && (
-            <g pointerEvents="none">
-              <rect x={0} y={Math.max(0, bh - unreachableMm)} width={bw} height={Math.min(bh, unreachableMm)} fill="rgba(248,113,113,0.12)" />
-              <rect x={0} y={Math.max(0, bh - unreachableMm)} width={bw} height={Math.min(bh, unreachableMm)} fill="url(#unreachable)" />
-              <line x1={0} y1={bh - unreachableMm} x2={bw} y2={bh - unreachableMm} stroke="rgba(248,113,113,0.8)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-            </g>
-          )}
+          {(() => {
+            const topH = Math.min(bh, Math.max(0, unreachable.top));
+            const bottomH = Math.min(bh - topH, Math.max(0, unreachable.bottom));
+            const leftW = Math.min(bw, Math.max(0, unreachable.left));
+            const rightW = Math.min(bw - leftW, Math.max(0, unreachable.right));
+            const midH = Math.max(0, bh - topH - bottomH);
+            if (topH <= 0 && bottomH <= 0 && leftW <= 0 && rightW <= 0) return null;
+            return (
+              <g pointerEvents="none" data-testid="unreachable-zones">
+                {topH > 0 && (
+                  <>
+                    <rect x={0} y={bh - topH} width={bw} height={topH} fill="rgba(248,113,113,0.12)" />
+                    <rect x={0} y={bh - topH} width={bw} height={topH} fill="url(#unreachable)" />
+                  </>
+                )}
+                {bottomH > 0 && (
+                  <>
+                    <rect x={0} y={0} width={bw} height={bottomH} fill="rgba(248,113,113,0.12)" />
+                    <rect x={0} y={0} width={bw} height={bottomH} fill="url(#unreachable)" />
+                  </>
+                )}
+                {leftW > 0 && midH > 0 && (
+                  <>
+                    <rect x={0} y={bottomH} width={leftW} height={midH} fill="rgba(248,113,113,0.12)" />
+                    <rect x={0} y={bottomH} width={leftW} height={midH} fill="url(#unreachable)" />
+                  </>
+                )}
+                {rightW > 0 && midH > 0 && (
+                  <>
+                    <rect x={bw - rightW} y={bottomH} width={rightW} height={midH} fill="rgba(248,113,113,0.12)" />
+                    <rect x={bw - rightW} y={bottomH} width={rightW} height={midH} fill="url(#unreachable)" />
+                  </>
+                )}
+                {topH > 0 && (
+                  <line x1={leftW} y1={bh - topH} x2={bw - rightW} y2={bh - topH} stroke="rgba(248,113,113,0.8)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+                )}
+                {bottomH > 0 && (
+                  <line x1={leftW} y1={bottomH} x2={bw - rightW} y2={bottomH} stroke="rgba(248,113,113,0.8)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+                )}
+                {leftW > 0 && (
+                  <line x1={leftW} y1={bottomH} x2={leftW} y2={bh - topH} stroke="rgba(248,113,113,0.8)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+                )}
+                {rightW > 0 && (
+                  <line x1={bw - rightW} y1={bottomH} x2={bw - rightW} y2={bh - topH} stroke="rgba(248,113,113,0.8)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+                )}
+              </g>
+            );
+          })()}
 
           <g style={{ "--view-k": k } as CSSProperties}>
-            <ObjectsLayer objects={objects} dim={!!simulation} penColors={penColors} penTips={penTips} />
+            <ObjectsLayer
+              objects={objects}
+              dim={!!simulation}
+              penColors={penColors}
+              penTips={penTips}
+              realisticInk={realisticInk}
+              paperHex={paper?.color}
+            />
           </g>
 
           {customProbe && (
@@ -883,7 +1045,9 @@ export function CanvasEditor({
               strokeWidth={1.2}
               pointerEvents="none"
             />
-            <line x1={gizmo.top.x} y1={gizmo.top.y} x2={gizmo.rot.x} y2={gizmo.rot.y} stroke="#2dd4bf" strokeWidth={1} pointerEvents="none" />
+            {gizmo.top && gizmo.rot && (
+              <line x1={gizmo.top.x} y1={gizmo.top.y} x2={gizmo.rot.x} y2={gizmo.rot.y} stroke="#2dd4bf" strokeWidth={1} pointerEvents="none" />
+            )}
             {gizmo.handles.map((h) => (
               <rect
                 key={h.id}
@@ -908,16 +1072,18 @@ export function CanvasEditor({
                 }}
               />
             ))}
-            <circle
-              data-handle="rot"
-              cx={gizmo.rot.x}
-              cy={gizmo.rot.y}
-              r={6}
-              fill="#07090b"
-              stroke="#2dd4bf"
-              strokeWidth={1.5}
-              style={{ cursor: "alias" }}
-            />
+            {gizmo.rot && (
+              <circle
+                data-handle="rot"
+                cx={gizmo.rot.x}
+                cy={gizmo.rot.y}
+                r={6}
+                fill="#07090b"
+                stroke="#2dd4bf"
+                strokeWidth={1.5}
+                style={{ cursor: "alias" }}
+              />
+            )}
           </g>
         )}
 
@@ -950,13 +1116,13 @@ export function CanvasEditor({
         {tool === "polyline" && polyPts.length > 0 && (
           <g pointerEvents="none">
             <polyline
-              points={[...polyPts, ...(cursor ? [cursor] : [])]
+              points={[...polyPts, ...(polyCursor ? [polyCursor] : [])]
                 .map((p) => `${toScreen(p).x},${toScreen(p).y}`)
                 .join(" ")}
               fill="none"
               stroke="#5eead4"
               strokeWidth={1.4}
-              strokeDasharray={cursor ? undefined : "4 3"}
+              strokeDasharray={polyCursor ? undefined : "4 3"}
               strokeLinejoin="round"
             />
             {polyPts.map((p, i) => (
@@ -1015,12 +1181,31 @@ export function CanvasEditor({
       )}
 
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-md border border-[var(--editor-line)] bg-[var(--editor-panel)]/90 px-2.5 py-1 font-mono text-[11px] text-[var(--editor-muted)]">
-        {cursor ? `X ${cursor.x.toFixed(1)}  Y ${cursor.y.toFixed(1)} mm` : "X -  Y - mm"}
+        <span ref={cursorReadoutRef}>X -  Y - mm</span>
         <span className="mx-2 text-[var(--editor-line-strong)]">|</span>
         {Math.round((view.k / 3.78) * 100)}%
       </div>
 
       <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-md border border-[var(--editor-line)] bg-[var(--editor-panel)]/90 p-1">
+        <button
+          type="button"
+          aria-pressed={realisticInk}
+          aria-label={t("Realistic ink preview")}
+          title={t(
+            "Preview true pen tip width (mm) and translucent ink blending across overlapping layers",
+          )}
+          className={cn(
+            "flex h-7 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors",
+            realisticInk
+              ? "bg-[var(--editor-accent)]/15 text-[var(--editor-accent)]"
+              : "text-[var(--editor-muted)] hover:bg-[var(--accent)] hover:text-[var(--editor-text)]",
+          )}
+          onClick={() => setRealisticInk((v) => !v)}
+        >
+          <Droplets className="size-3.5" />
+          <span className="hidden sm:inline">{t("Ink preview")}</span>
+        </button>
+        <span className="mx-0.5 h-4 w-px bg-[var(--editor-line)]" aria-hidden="true" />
         {[
           { label: "Zoom out", icon: Minus, f: 1 / 1.3 },
           { label: "Zoom in", icon: Plus, f: 1.3 },

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { Dispatch, SetStateAction } from "react";
+import { findTemplatePlaceholders } from "@/lib/plotter/mail-merge";
 import { maxTotalPasses } from "@/lib/plotter/passes";
 import { sharedCustomTip } from "@/lib/plotter/pens";
 import type {
@@ -10,6 +11,7 @@ import type {
   PlotterMachineSettings,
 } from "@/lib/plotter/types";
 import { useDocument } from "@/lib/plotter/use-document";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { PanelTab } from "./editor-types";
@@ -49,11 +51,16 @@ type Props = {
   simulation: ReturnType<typeof useSimulation>;
   optimize: boolean;
   onOptimize: (v: boolean) => void;
+  twoOpt: boolean;
+  onTwoOpt: (v: boolean) => void;
+  reloop: boolean;
+  onReloop: (v: boolean) => void;
   dryRun: boolean;
   onDryRun: (v: boolean) => void;
   lockRatio: boolean;
   onLockRatio: (v: boolean) => void;
   canExport: boolean;
+  onOpenMailMerge: () => void;
   onResetSettings: () => void;
 };
 
@@ -76,11 +83,16 @@ export function EditorSidePanel({
   simulation,
   optimize,
   onOptimize,
+  twoOpt,
+  onTwoOpt,
+  reloop,
+  onReloop,
   dryRun,
   onDryRun,
   lockRatio,
   onLockRatio,
   canExport,
+  onOpenMailMerge,
   onResetSettings,
 }: Props) {
   const t = useT();
@@ -95,65 +107,76 @@ export function EditorSidePanel({
   ];
 
   return (
-    <aside
-      className={cn(
-        "absolute inset-y-0 right-0 z-40 w-[min(22rem,92vw)] flex-col border-l border-[var(--editor-line)] bg-[var(--editor-panel)] shadow-2xl lg:static lg:z-auto lg:flex lg:w-80 lg:shadow-none xl:w-88",
-        open ? "flex" : "hidden",
-      )}
-    >
-      <div
-        role="tablist"
-        className="flex shrink-0 gap-1 border-b border-[var(--editor-line)] p-1.5"
+    <TooltipProvider>
+      <aside
+        className={cn(
+          "absolute inset-y-0 right-0 z-40 w-[min(22rem,92vw)] flex-col border-l border-[var(--editor-line)] bg-[var(--editor-panel)] shadow-2xl lg:static lg:z-auto lg:flex lg:w-80 lg:shadow-none xl:w-88",
+          open ? "flex" : "hidden",
+        )}
       >
-        {tabs.map((tb) => (
-          <button
-            key={tb.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === tb.id}
-            onClick={() => onTab(tb.id)}
-            className={cn(
-              "h-8 flex-1 rounded-lg text-xs font-medium text-[var(--editor-muted)] transition-colors hover:text-[var(--editor-text)]",
-              tab === tb.id &&
-                "bg-[var(--editor-panel-2)] text-[var(--editor-text)]",
-            )}
-          >
-            {tb.label}
-            {tb.id === "output" && job.jobWarning && canExport && (
-              <span className="ml-1.5 inline-block size-1.5 rounded-full bg-[var(--editor-danger)] align-middle" />
-            )}
-          </button>
-        ))}
+      <div className="shrink-0 border-b border-white/[0.07] p-2">
+        <div
+          role="tablist"
+          className="flex gap-0.5 rounded-xl bg-[#080c0f] p-1 ring-1 ring-inset ring-white/[0.07]"
+        >
+          {tabs.map((tb) => (
+            <button
+              key={tb.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === tb.id}
+              onClick={() => onTab(tb.id)}
+              className={cn(
+                "h-7 flex-1 rounded-lg text-[11.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--editor-accent)]/70",
+                tab === tb.id
+                  ? "bg-white/[0.1] text-[var(--editor-text)] shadow-[inset_0_1px_0_rgba(255,255,255,0.09)]"
+                  : "text-[var(--editor-muted)] hover:bg-white/[0.04] hover:text-[var(--editor-text)]",
+              )}
+            >
+              {tb.label}
+              {tb.id === "output" && job.jobWarning && canExport && (
+                <span className="ml-1.5 inline-block size-1.5 rounded-full bg-[var(--editor-danger)] align-middle" />
+              )}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="editor-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
         {tab === "object" && (
           <>
-            <div className="flex max-h-64 shrink-0 flex-col overflow-hidden rounded-xl border border-[var(--editor-line)] bg-[var(--editor-panel-2)]/45">
-              <LayersPanel
-                objects={doc.objects}
-                selectedIds={selectedIds}
-                onSelect={select}
-                onPatch={edits.patchObject}
-                onRemove={edits.removeIds}
-                onReorder={reorder}
-              />
-            </div>
+            <LayersPanel
+              objects={doc.objects}
+              pens={pens}
+              selectedIds={selectedIds}
+              onSelect={select}
+              onPatch={edits.patchObject}
+              onRemove={edits.removeIds}
+              onReorder={reorder}
+            />
             <PropertiesPanel
               selected={selected}
               lockRatio={lockRatio}
               onLockRatio={onLockRatio}
               onTransform={edits.updateTransform}
+              onMoveGroupCenter={edits.moveObjectsCenter}
+              onScaleGroup={edits.scaleObjects}
               onUpdateText={edits.updateText}
               guides={doc.objects.map((o) => ({ id: o.id, name: o.name }))}
               onUpdateShape={edits.updateShape}
+              onUpdateGenerator={edits.updateGenerator}
+              onConvertGenerator={edits.convertGenerator}
+              generatingIds={edits.generatingIds}
               onRetrace={edits.retrace}
               onTraceBackdrop={edits.setTraceBackdrop}
+              onSplitTraceLayers={(id) => void edits.splitTraceLayers(id)}
               tracingIds={edits.tracingIds}
               onCenter={edits.centerObjects}
-              onFit={edits.fitObject}
+              onAlign={edits.alignObjects}
+              onFit={edits.fitObjects}
               onDuplicate={edits.duplicateIds}
               onRemove={edits.removeIds}
               onPasses={edits.setPasses}
+              onRole={edits.setRole}
             />
             <OpsPanel
               selected={selected}
@@ -166,15 +189,21 @@ export function EditorSidePanel({
               onOffset={shapeOps.applyOffset}
               onModifier={shapeOps.applyModifier}
               onMask={shapeOps.applyMask}
+              onOcclude={shapeOps.applyOcclusion}
             />
           </>
         )}
         {tab === "advanced" && (
           <AdvancedPanel
             selectedCount={selected.length}
+            visibleCount={doc.objects.filter((o) => o.visible).length}
             tipSize={sharedCustomTip(selected, pens)}
             elementsVersion={generators.elementsVersion}
             onAdvanced={shapeOps.applyAdvanced}
+            onOcclude={shapeOps.applyOcclusion}
+            onClipToPaper={shapeOps.applyClipToPaper}
+            onReloop={shapeOps.applyReloop}
+            hasPaper={!!doc.paper}
             onPalette={shapeOps.applyPalette}
             onDistribute={shapeOps.distributePens}
             onSaveElement={(n) => void generators.saveSelectionAsElement(n)}
@@ -189,6 +218,8 @@ export function EditorSidePanel({
               bedPhoto={doc.bedPhoto}
               onChange={(paper) => patchDoc({ paper })}
               onBedPhoto={(bedPhoto, history) => patchDoc({ bedPhoto }, history)}
+              hasObjects={doc.objects.some((o) => o.visible)}
+              onClipToPaper={() => shapeOps.applyClipToPaper("all")}
             />
             <PensSection
               pens={pens}
@@ -214,8 +245,8 @@ export function EditorSidePanel({
         )}
         {tab === "output" && (
           <OutputPanel
-            stats={job.job.stats}
-            estimateSeconds={simulation.sim.total}
+            stats={job.stats}
+            estimateSeconds={simulation.estimateSeconds}
             warning={job.jobWarning}
             notice={job.gapWarning}
             repeat={doc.repeat}
@@ -225,17 +256,32 @@ export function EditorSidePanel({
             optimizeBusy={job.optimizeBusy}
             travelSaving={job.travelSaving}
             onOptimize={onOptimize}
+            twoOpt={twoOpt}
+            onTwoOpt={onTwoOpt}
+            reloop={reloop}
+            onReloop={onReloop}
             dryRun={dryRun}
             onDryRun={onDryRun}
-            gcodeText={exporter.gcodeText}
-            gcodeEdited={exporter.gcodeEdited}
-            onGcodeText={exporter.editGcode}
-            onGcodeReset={exporter.resetGcode}
+            activePens={job.activePens}
+            onDownloadSvg={exporter.downloadSvg}
+            onDownloadPenGcode={exporter.downloadPenGcode}
+            onDownloadPen3mf={(pen) => void exporter.downloadPen3mf(pen)}
             message={exporter.outMessage}
             error={exporter.outError}
+            machine={machine}
+            cutCount={job.cutJob.count}
+            cutPathCount={job.cutJob.pathCount}
+            cutSettings={doc.cut}
+            onCutSettings={(cut) => patchDoc({ cut })}
+            exporting3mf={exporter.exporting3mf}
+            onDownloadCutGcode={exporter.downloadCutGcode}
+            onDownloadCut3mf={() => void exporter.downloadCut3mf()}
+            placeholderCount={findTemplatePlaceholders(doc).length}
+            onOpenMailMerge={onOpenMailMerge}
           />
         )}
       </div>
-    </aside>
+      </aside>
+    </TooltipProvider>
   );
 }

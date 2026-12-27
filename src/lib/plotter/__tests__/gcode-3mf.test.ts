@@ -6,7 +6,8 @@ import { unzipSync, unzlibSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MACHINE } from "../defaults";
 import { generatePlotterGcode } from "../gcode";
-import { buildGcode3mf } from "../gcode-3mf";
+import { buildGcode3mf, summarizeGcode } from "../gcode-3mf";
+import { zMoveTime } from "../motion-time";
 import { md5Hex } from "../md5";
 
 const fixture = fileURLToPath(
@@ -89,7 +90,7 @@ describe("buildGcode3mf", () => {
     expect(packed).toBeLessThan(Object.values(files).reduce((n, f) => n + f.length, 0));
   });
 
-  it("embeds a valid thumbnail PNG that contains drawn lines", () => {
+  it("embeds a valid thumbnail PNG with drawn lines and a transparent bottom A1 HUD zone", () => {
     const png = files["Metadata/plate_1.png"];
     expect(Array.from(png.subarray(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
     const pv = new DataView(png.buffer, png.byteOffset, png.byteLength);
@@ -99,9 +100,59 @@ describe("buildGcode3mf", () => {
     const idatLen = pv.getUint32(33);
     const raw = unzlibSync(png.subarray(41, 41 + idatLen));
     expect(raw.length).toBe((width * 4 + 1) * height);
+    const stride = width * 4 + 1;
     let dark = 0;
-    for (let i = 1; i < raw.length; i += 4) if (raw[i] === 20 && raw[i + 1] === 60) dark++;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const o = y * stride + 1 + x * 4;
+        if (raw[o] === 20 && raw[o + 1] === 60) dark++;
+      }
+    }
     expect(dark).toBeGreaterThan(0);
+
+    // Bottom 25% must remain completely transparent so A1 screen 0% / -XhYm text stays readable
+    const bottomStart = Math.ceil(height * 0.75);
+    for (let y = bottomStart; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const alpha = raw[y * stride + 1 + x * 4 + 3];
+        expect(alpha).toBe(0);
+      }
+    }
+  });
+
+  it("counts Z moves (including G90/G91 and G92) in summarizeGcode and matches slice_info prediction", () => {
+    const zOnly = [
+      "; EXECUTABLE_BLOCK_START",
+      "G90",
+      "G1 Z30 F600",
+      "G92 Z0",
+      "G91",
+      "G1 Z60 F600",
+      "G90",
+      "; EXECUTABLE_BLOCK_END",
+    ].join("\n");
+    // 30 mm @ 10 mm/s + 60 mm relative @ 10 mm/s with A1 Z acceleration (> 9s nominal)
+    const expectedZ = zMoveTime(30, 10) + zMoveTime(60, 10);
+    expect(summarizeGcode(zOnly).seconds).toBeCloseTo(expectedZ, 6);
+    expect(summarizeGcode(zOnly).seconds).toBeGreaterThan(9);
+
+    const job = generatePlotterGcode(
+      [
+        [
+          { x: 20, y: 20 },
+          { x: 180, y: 20 },
+          { x: 180, y: 180 },
+        ],
+      ],
+      { ...DEFAULT_MACHINE, drawSpeed: 40, zHopSpeed: 10, penUpZ: 10, penDownZ: 0 },
+    ).gcode;
+    const summary = summarizeGcode(job);
+    const outFiles = unzipSync(buildGcode3mf({ gcode: job, bedSize: 256 }));
+    const sliceInfo = new TextDecoder().decode(outFiles["Metadata/slice_info.config"]);
+    const predMatch = /<metadata key="prediction" value="(\d+)"\/>/.exec(sliceInfo);
+    expect(predMatch).not.toBeNull();
+    expect(Number(predMatch![1])).toBe(Math.max(1, Math.round(summary.seconds)));
+    expect(summary.seconds).toBeGreaterThan(10);
   });
 });
 

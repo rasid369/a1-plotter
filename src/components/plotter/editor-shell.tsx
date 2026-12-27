@@ -37,6 +37,7 @@ import { useShortcuts } from "./hooks/use-shortcuts";
 import { useSimulation } from "./hooks/use-simulation";
 import { useToast } from "./hooks/use-toast";
 import { SimulationBar } from "./simulation-bar";
+import { SvgImportDialog } from "./svg-import-dialog";
 import { ToolRail } from "./tool-rail";
 import { TopBar } from "./top-bar";
 import { ZCalibrationDialog } from "./z-calibration-dialog";
@@ -47,6 +48,10 @@ const LibraryDialog = dynamic(
 );
 const LanPrintDialog = dynamic(
   () => import("./lan-print").then((m) => m.LanPrintDialog),
+  { ssr: false },
+);
+const MailMergeDialog = dynamic(
+  () => import("./mail-merge-dialog").then((m) => m.MailMergeDialog),
   { ssr: false },
 );
 
@@ -66,9 +71,17 @@ export function EditorShell() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [tab, setTab] = useState<PanelTab>("object");
   const [optimize, setOptimize] = useState(true);
+  const [twoOpt, setTwoOpt] = useState(false);
+  const [reloop, setReloop] = useState(false);
   const [dryRun, setDryRun] = useState(false);
   const [lockRatio, setLockRatio] = useState(true);
   const [confirmReset, setConfirmReset] = useState<"settings" | "project" | null>(null);
+  const [lanResumePath, setLanResumePath] = useState<number | null>(null);
+  const [mailMergeOpen, setMailMergeOpen] = useState(false);
+  const [lanCustomJob, setLanCustomJob] = useState<{
+    gcode: string;
+    name: string;
+  } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const projectRef = useRef<HTMLInputElement>(null);
 
@@ -86,17 +99,43 @@ export function EditorShell() {
     onRestored: lan.loadPrefs,
   });
 
-  const jobState = useJob({ doc, machine, optimize, dryRun });
-  const { pens, job, orderedGroups, jobPaths, jobPathPens, baseGcode } = jobState;
+  const jobState = useJob({ doc, machine, optimize, twoOpt, reloop, dryRun });
+  const {
+    pens,
+    stats,
+    orderedGroups,
+    jobPaths,
+    jobPathPens,
+    buildGcode,
+    buildSvg,
+    buildPenGcode,
+    buildResumeGcode,
+    resumePenOrder,
+    buildCutGcode,
+  } = jobState;
   const simulation = useSimulation({ jobPaths, jobPathPens, pens, machine });
 
   const baseName = safeName(doc.name);
-  const exporter = useExport({ doc, machine, pens, baseGcode, baseName });
-  const canExport = job.stats.pathCount > 0;
+  const exporter = useExport({
+    doc,
+    machine,
+    pens,
+    buildGcode,
+    buildSvg,
+    buildPenGcode,
+    buildResumeGcode,
+    resumePenOrder,
+    totalPaths: stats.pathCount,
+    buildCutGcode,
+    baseName,
+  });
+  const canExport = stats.pathCount > 0;
 
   const edits = useObjectEdits({ docApi, latest, pens, showToast });
   const imports = useImport({
     addObject: docApi.addObject,
+    mutateDoc: docApi.mutate,
+    select,
     setTab,
     latest,
     showToast,
@@ -130,9 +169,13 @@ export function EditorShell() {
     () => doc.objects.filter((o) => selectedIds.includes(o.id)),
     [doc.objects, selectedIds],
   );
-  const hasImageSelected = selected.some(
-    (o) => o.source.type === "trace" && Boolean(getStoredImage(o.source.imageId)),
-  );
+  const hasImageSelected =
+    selected.some(
+      (o) => o.source.type === "trace" && Boolean(getStoredImage(o.source.imageId)),
+    ) ||
+    doc.objects.some(
+      (o) => o.source.type === "trace" && Boolean(getStoredImage(o.source.imageId)),
+    );
 
   const paperGeometry = useMemo(
     () =>
@@ -205,7 +248,7 @@ export function EditorShell() {
         type="file"
         multiple
         hidden
-        accept=".svg,.stl,.png,.jpg,.jpeg,.webp,.gif,.bmp,.heic,.heif,.json,image/*"
+        accept=".svg,.dxf,.stl,.png,.jpg,.jpeg,.webp,.gif,.bmp,.heic,.heif,.json,image/*"
         onChange={(e) => {
           if (e.target.files) void imports.importFiles(e.target.files);
           e.target.value = "";
@@ -225,13 +268,64 @@ export function EditorShell() {
       {lan.available && lan.dialog !== "closed" && (
         <LanPrintDialog
           open={lan.dialog === "open"}
-          onClose={lan.hideDialog}
+          onClose={() => {
+            setLanResumePath(null);
+            setLanCustomJob(null);
+            lan.hideDialog();
+          }}
           printer={lan.printer}
           onPrinter={lan.setPrinter}
-          gcode={exporter.gcodeText}
-          baseName={baseName}
+          getGcode={
+            lanCustomJob
+              ? () => lanCustomJob.gcode
+              : lanResumePath !== null
+                ? () => buildResumeGcode(lanResumePath)
+                : exporter.getGcode
+          }
+          baseName={
+            lanCustomJob
+              ? lanCustomJob.name
+              : lanResumePath !== null
+                ? `${baseName}-resume-p${lanResumePath + 1}`
+                : baseName
+          }
           bedWidth={machine.bedWidth}
-          empty={!canExport}
+          empty={!canExport && !lanCustomJob}
+          resumeInfo={
+            lanResumePath !== null
+              ? {
+                  path: lanResumePath + 1,
+                  total: stats.pathCount,
+                  penOrder: resumePenOrder(lanResumePath),
+                }
+              : null
+          }
+        />
+      )}
+
+      {mailMergeOpen && (
+        <MailMergeDialog
+          open={mailMergeOpen}
+          onClose={() => setMailMergeOpen(false)}
+          doc={doc}
+          machine={machine}
+          pens={pens}
+          exporting3mf={exporter.exporting3mf}
+          buildMailMergeGcode={jobState.buildMailMergeGcode}
+          onDownloadGcode={exporter.downloadMailMergeGcode}
+          onDownload3mf={exporter.downloadMailMerge3mf}
+          onLanPrint={
+            lan.available
+              ? (gcode, rowCount) => {
+                  setLanResumePath(null);
+                  setLanCustomJob({
+                    gcode,
+                    name: `${baseName}-mail-merge-${rowCount}p`,
+                  });
+                  lan.openDialog();
+                }
+              : undefined
+          }
         />
       )}
 
@@ -283,6 +377,15 @@ export function EditorShell() {
         />
       )}
 
+      {imports.pendingSvg && (
+        <SvgImportDialog
+          item={imports.pendingSvg}
+          queueCount={imports.pendingSvgCount}
+          onSelect={(mode) => imports.resolveSvgImport(imports.pendingSvg!.id, mode)}
+          onCancel={() => imports.cancelSvgImport(imports.pendingSvg!.id)}
+        />
+      )}
+
       {projects.libraryOpen && (
         <LibraryDialog
           currentId={projects.currentProjectId}
@@ -291,6 +394,7 @@ export function EditorShell() {
           onClose={() => projects.setLibraryOpen(false)}
           onOpen={(id) => void projects.switchProject(id)}
           onNew={() => void projects.newProject()}
+          onRenameCurrent={docApi.rename}
           onDelete={projects.deleteProject}
           onDownload={(name, text) =>
             download(
@@ -313,7 +417,10 @@ export function EditorShell() {
         onDownloadGcode={exporter.downloadGcode}
         onDownload3mf={() => void exporter.download3mf()}
         lanPrintEnabled={lan.available}
-        onLanPrint={lan.openDialog}
+        onLanPrint={() => {
+          setLanResumePath(null);
+          lan.openDialog();
+        }}
         onSaveProject={exporter.saveProject}
         onOpenProject={() => projectRef.current?.click()}
         onOpenLibrary={() => void projects.openLibrary()}
@@ -359,7 +466,7 @@ export function EditorShell() {
               paperFillOpacity={paperFillOpacity}
               penColors={penColors}
               penTips={penTips}
-              unreachableMm={jobState.unreachableMm}
+              unreachable={jobState.unreachable}
               customProbe={machine.customProbe ? customProbePoint(machine) : null}
               onCustomProbe={(point) =>
                 setMachine((m) => ({ ...m, customProbeX: point.x, customProbeY: point.y }))
@@ -393,11 +500,22 @@ export function EditorShell() {
               total={simulation.sim.total}
               speed={simulation.speed}
               showTravel={simulation.showTravel}
+              currentPathIndex={simulation.currentPathIndex}
+              pathCount={simulation.sim.pathCount}
+              exporting3mf={exporter.exporting3mf}
+              lanPrintEnabled={lan.available}
               onPlayPause={simulation.playPause}
               onRestart={simulation.restart}
               onScrub={simulation.scrub}
+              onScrubToPath={simulation.scrubToPath}
               onSpeed={simulation.setSpeed}
               onShowTravel={simulation.setShowTravel}
+              onResume3mf={(idx) => void exporter.downloadResume3mf(idx)}
+              onResumeGcode={exporter.downloadResumeGcode}
+              onResumeLan={(idx) => {
+                setLanResumePath(idx);
+                lan.openDialog();
+              }}
               onClose={simulation.toggle}
             />
           )}
@@ -421,11 +539,16 @@ export function EditorShell() {
           simulation={simulation}
           optimize={optimize}
           onOptimize={setOptimize}
+          twoOpt={twoOpt}
+          onTwoOpt={setTwoOpt}
+          reloop={reloop}
+          onReloop={setReloop}
           dryRun={dryRun}
           onDryRun={setDryRun}
           lockRatio={lockRatio}
           onLockRatio={setLockRatio}
           canExport={canExport}
+          onOpenMailMerge={() => setMailMergeOpen(true)}
           onResetSettings={() => setConfirmReset("settings")}
         />
       </div>

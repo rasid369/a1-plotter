@@ -329,17 +329,19 @@ export function ActionButton({
   tone = "default",
   title,
   className,
+  type = "button",
 }: {
   children: React.ReactNode;
-  onClick: () => void;
+  onClick?: () => void;
   disabled?: boolean;
   tone?: "default" | "primary" | "danger";
   title?: string;
   className?: string;
+  type?: "button" | "submit";
 }) {
   return (
     <button
-      type="button"
+      type={type}
       onClick={onClick}
       disabled={disabled}
       title={title}

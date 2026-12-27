@@ -10,6 +10,7 @@ import {
   groupPathsByPasses,
   maxTotalPasses,
   MAX_PASSES,
+  sliceJobGroups,
 } from "../passes";
 import { parseProject, serializeProject } from "../project";
 import type { Pen, PlotObject, Polyline } from "../types";
@@ -206,5 +207,48 @@ describe("per-pen pen-down Z", () => {
       dryRun: false,
     });
     expect(out).toMatch(/^G1 Z-0\.3 F\d+$/m);
+  });
+});
+
+describe("sliceJobGroups", () => {
+  const groups = [
+    { pen: penA, paths: [line(10), line(20)] },
+    { pen: penB, paths: [line(30), line(40)] },
+    { pen: penA, paths: [line(50)], pauseBefore: true },
+  ];
+
+  it("returns all groups unchanged when starting at path 0", () => {
+    const out = sliceJobGroups(groups, 0);
+    expect(out.map((g) => [g.pen.id, g.paths.length, Boolean(g.pauseBefore)])).toEqual([
+      ["a", 2, false],
+      ["b", 2, false],
+      ["a", 1, true],
+    ]);
+  });
+
+  it("slices mid-group and across pen boundaries while clearing pauseBefore on the first group", () => {
+    const mid = sliceJobGroups(groups, 1);
+    expect(mid.map((g) => [g.pen.id, g.paths.length, Boolean(g.pauseBefore)])).toEqual([
+      ["a", 1, false],
+      ["b", 2, false],
+      ["a", 1, true],
+    ]);
+    expect(mid[0].paths[0]).toEqual(line(20));
+
+    const atPenB = sliceJobGroups(groups, 2);
+    expect(atPenB.map((g) => [g.pen.id, g.paths.length, Boolean(g.pauseBefore)])).toEqual([
+      ["b", 2, false],
+      ["a", 1, true],
+    ]);
+
+    const atRepeat = sliceJobGroups(groups, 4);
+    expect(atRepeat.map((g) => [g.pen.id, g.paths.length, Boolean(g.pauseBefore)])).toEqual([
+      ["a", 1, false],
+    ]);
+  });
+
+  it("returns empty when startPathIndex is past the last path", () => {
+    expect(sliceJobGroups(groups, 5)).toEqual([]);
+    expect(sliceJobGroups(groups, 99)).toEqual([]);
   });
 });

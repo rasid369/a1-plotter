@@ -10,12 +10,20 @@ export type ExportDialogState = {
   status: "working" | "ready" | "error";
   fileName: string;
   error?: string;
+  /** Optional pen-order override (for single-pen or resumed exports). */
+  penOrder?: Array<{ id: string; name: string; color: string }>;
+  /** Present when exporting a mid-plot resume file. */
+  resumeFrom?: {
+    path: number;
+    total: number;
+    startPen?: { name: string; color: string };
+  };
 };
 
 export function ExportDialog({
   state,
   bedLeveling,
-  penOrder,
+  penOrder: defaultPenOrder,
   onDownloadAgain,
   onClose,
 }: {
@@ -28,6 +36,7 @@ export function ExportDialog({
   const t = useT();
   const closeRef = useRef<HTMLButtonElement>(null);
   const working = state.status === "working";
+  const penOrder = state.penOrder ?? defaultPenOrder;
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -90,6 +99,28 @@ export function ExportDialog({
 
         {state.status === "ready" && (
           <>
+            {state.resumeFrom && (
+              <div className="rounded-lg border border-[var(--editor-accent)]/40 bg-[var(--editor-accent-dim)] px-2.5 py-2 text-xs leading-relaxed text-[var(--editor-text)]">
+                <p className="font-medium">
+                  {t("Resuming from path {n} of {total}", {
+                    n: state.resumeFrom.path,
+                    total: state.resumeFrom.total,
+                  })}
+                </p>
+                {state.resumeFrom.startPen && (
+                  <p className="mt-1 flex items-center gap-1.5 text-[var(--editor-muted)]">
+                    <span>{t("Starting pen:")}</span>
+                    <span
+                      className="size-2.5 shrink-0 rounded-full border border-white/20"
+                      style={{ backgroundColor: state.resumeFrom.startPen.color }}
+                    />
+                    <span className="font-medium text-[var(--editor-text)]">
+                      {t(state.resumeFrom.startPen.name)}
+                    </span>
+                  </p>
+                )}
+              </div>
+            )}
             <PenLiftWarning />
             <p className="text-xs font-medium">
               {is3mf ? t("Next steps in Bambu Studio") : t("Next steps on the printer")}
