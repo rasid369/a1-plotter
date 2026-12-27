@@ -37,7 +37,7 @@ export type ParamSpec = NumberParam | SelectParam | ToggleParam | TextParam | Se
 export type GeneratorPreset = {
   id: string;
   label: string;
-  values: Partial<ParamValues>;
+  values: ParamValues;
 };
 
 export type GenContext = {

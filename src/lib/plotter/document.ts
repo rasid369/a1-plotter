@@ -25,6 +25,7 @@ import type {
   Polyline,
   ShapeKind,
   TextSource,
+  TraceSettings,
 } from "./types";
 
 export const EMPTY_DOCUMENT: PlotDocument = { name: "Untitled project", objects: [] };

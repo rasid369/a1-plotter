@@ -14,7 +14,7 @@ export type AdvModifierTool = {
   /** Short plain-English explanation shown below the selector. */
   description?: string;
   /** One-click parameter presets for common outcomes. */
-  presets?: Array<{ id: string; label: string; values: Partial<ParamValues> }>;
+  presets?: Array<{ id: string; label: string; values: ParamValues }>;
   params: ParamSpec[];
   /** "each": every selected object on its own. "pair": the first two selected objects. */
   input: "each" | "pair";

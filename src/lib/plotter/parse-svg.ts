@@ -202,7 +202,7 @@ function pathDToPolylines(d: string, curveSteps = 12): Polyline[] {
         break;
       }
       case "T": {
-        const cp1 =
+        const cp1: Point =
           (lastCode === "Q" || lastCode === "T") && lastCp
             ? { x: 2 * cursor.x - lastCp.x, y: 2 * cursor.y - lastCp.y }
             : { ...cursor };
