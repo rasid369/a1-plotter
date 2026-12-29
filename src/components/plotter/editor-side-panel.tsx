@@ -62,6 +62,7 @@ type Props = {
   canExport: boolean;
   onOpenMailMerge: () => void;
   onResetSettings: () => void;
+  onPickBedPhoto: (file: File) => void;
 };
 
 /** The right-hand panel: Object, Advanced, Machine and Output tabs. */
@@ -94,6 +95,7 @@ export function EditorSidePanel({
   canExport,
   onOpenMailMerge,
   onResetSettings,
+  onPickBedPhoto,
 }: Props) {
   const t = useT();
   const { pens } = job;
@@ -218,6 +220,7 @@ export function EditorSidePanel({
               bedPhoto={doc.bedPhoto}
               onChange={(paper) => patchDoc({ paper })}
               onBedPhoto={(bedPhoto, history) => patchDoc({ bedPhoto }, history)}
+              onPickBedPhoto={onPickBedPhoto}
               hasObjects={doc.objects.some((o) => o.visible)}
               onClipToPaper={() => shapeOps.applyClipToPaper("all")}
             />

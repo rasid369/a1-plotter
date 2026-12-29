@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { parse } from "opentype.js";
 import { describe, expect, it } from "vitest";
 import { BUILTIN_OUTLINE_FONTS } from "../fonts";
+import { generatePlotterGcode } from "../gcode";
 import { withResolvedHoming } from "../homing";
 import { DEFAULT_MACHINE } from "../machine-defaults";
 import { outlineLineWidth, outlineTextPaths } from "../outline-text";
@@ -87,6 +88,22 @@ describe("withResolvedHoming", () => {
     const resolved = withResolvedHoming(legacy, area);
     expect(resolved.startGcode).toContain("G1 Z30 F3000");
     expect(resolved.startGcode).toContain("G92 Z24.9");
+  });
+
+  it("keeps the safe height after resuming until above the first path", () => {
+    const legacy = { ...DEFAULT_MACHINE, startGcode: `${DEFAULT_MACHINE.startGcode}\nG1 Z5 F3000` };
+    const resolved = withResolvedHoming(legacy, area);
+    expect(resolved.startGcode).toBe(DEFAULT_MACHINE.startGcode);
+    const { gcode } = generatePlotterGcode([[{ x: 100, y: 120 }, { x: 150, y: 120 }]], resolved);
+    const lines = gcode.split("\n");
+    const at = lines.indexOf("; PATH");
+    expect(lines[at - 1]).toBe("G1 X100 Y120 F30000");
+    expect(lines[at + 1]).toBe("G1 Z5 F1800");
+    const custom = generatePlotterGcode([[{ x: 100, y: 120 }, { x: 150, y: 120 }]], {
+      ...DEFAULT_MACHINE,
+      startGcode: "G28\nG1 Z2 F600",
+    }).gcode.split("\n");
+    expect(custom[custom.indexOf("; PATH") - 1]).toBe("");
   });
 
   it("homes XY, moves to the custom point, then probes Z", () => {

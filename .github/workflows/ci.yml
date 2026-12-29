@@ -37,6 +37,12 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Check AR bundle
+        run: npm run build:ar -- --check
+
+      - name: Test photo relay
+        run: npm run test:relay
+
       - name: Build (web target)
         env:
           BUILD_TARGET: web

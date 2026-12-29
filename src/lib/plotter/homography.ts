@@ -76,6 +76,80 @@ export function homographyFromQuads(src: Quad, dst: Quad): Float64Array | null {
   return new Float64Array([h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1]);
 }
 
+function normalization(pts: readonly Point[]): number[] | null {
+  let cx = 0;
+  let cy = 0;
+  for (const p of pts) {
+    cx += p.x;
+    cy += p.y;
+  }
+  cx /= pts.length;
+  cy /= pts.length;
+  let mean = 0;
+  for (const p of pts) mean += Math.hypot(p.x - cx, p.y - cy);
+  mean /= pts.length;
+  if (!(mean > EPS)) return null;
+  let sxx = 0;
+  let syy = 0;
+  let sxy = 0;
+  for (const p of pts) {
+    sxx += (p.x - cx) ** 2;
+    syy += (p.y - cy) ** 2;
+    sxy += (p.x - cx) * (p.y - cy);
+  }
+  if (sxx * syy - sxy * sxy < 1e-8 * (sxx + syy) ** 2) return null;
+  const s = Math.SQRT2 / mean;
+  return [s, 0, -s * cx, 0, s, -s * cy, 0, 0, 1];
+}
+
+function multiply3(a: ArrayLike<number>, b: ArrayLike<number>): number[] {
+  const out = new Array<number>(9).fill(0);
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      out[r * 3 + c] = a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c];
+    }
+  }
+  return out;
+}
+
+/**
+ * Least-squares homography that maps src[i] onto dst[i] for four or more points.
+ * Returns 9 row-major values with h22 = 1, or null when the points are degenerate.
+ */
+export function homographyFromPoints(
+  src: readonly Point[],
+  dst: readonly Point[],
+): Float64Array | null {
+  if (src.length < 4 || src.length !== dst.length) return null;
+  const ns = normalization(src);
+  const nd = normalization(dst);
+  if (!ns || !nd) return null;
+  const ata = Array.from({ length: 8 }, () => new Array<number>(8).fill(0));
+  const atb = new Array<number>(8).fill(0);
+  const add = (row: number[], value: number) => {
+    for (let i = 0; i < 8; i++) {
+      atb[i] += row[i] * value;
+      for (let j = 0; j < 8; j++) ata[i][j] += row[i] * row[j];
+    }
+  };
+  for (let i = 0; i < src.length; i++) {
+    const x = ns[0] * src[i].x + ns[2];
+    const y = ns[4] * src[i].y + ns[5];
+    const u = nd[0] * dst[i].x + nd[2];
+    const v = nd[4] * dst[i].y + nd[5];
+    add([x, y, 1, 0, 0, 0, -u * x, -u * y], u);
+    add([0, 0, 0, x, y, 1, -v * x, -v * y], v);
+  }
+  const h = solve8(ata, atb);
+  if (!h) return null;
+  const s = nd[0];
+  const ndInv = [1 / s, 0, -nd[2] / s, 0, 1 / s, -nd[5] / s, 0, 0, 1];
+  const full = multiply3(ndInv, multiply3([...h, 1], ns));
+  if (!(Math.abs(full[8]) > EPS)) return null;
+  const out = Float64Array.from(full, (v) => v / full[8]);
+  return out.every(Number.isFinite) ? out : null;
+}
+
 export function applyHomography(h: ArrayLike<number>, p: Point): Point | null {
   const w = h[6] * p.x + h[7] * p.y + h[8];
   if (Math.abs(w) < EPS) return null;

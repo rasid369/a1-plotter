@@ -25,7 +25,9 @@ A browser-based vector, CAD, and generative pen plotter studio built specificall
 * **vpype-Style Path Optimization & Cleanup:** Web Worker path ordering (**Optimize path order**), **2-Opt path refinement**, **Reloop closed seams**, **1-click Clip to paper margin**, and **Auto occlusion** (`vpype-occult` hidden-line removal behind closed shapes or open strokes/text).
 * **Separate Draw & Cut Workflows:** mark any object as a **Cut layer** (rendered dashed orange on the canvas) to export dedicated drag-knife cut jobs with custom cut Z-height, speed, and passes — without pen-change pauses.
 * **Two Font Families, Handwriting Realism & CSV Mail Merge:** 22 single-stroke Hershey fonts plus 13 bundled OFL outline fonts (and custom `.ttf` / `.otf` / `.woff` uploads), natural handwriting jitter, and batch **CSV Mail Merge** from `{{placeholder}}` templates.
-* **Bed Photo Overlay & Bambu Lab A1 Calibration:** upload a photo of your real bed (including `.HEIC`/`.HEIF`) and perspective-warp it top-down via 4-corner alignment to register artwork on pre-printed cards or envelopes; configure signed **X / Y nozzle-to-pen offsets** (front/behind and right/left, with 4-sided red unreachable zones on the canvas), optional **Bed leveling** with a **Custom probe point**, **Dynamic pen up Z**, dry run, and a **Z calibration** test file.
+* **Bed Photo Overlay & Bambu Lab A1 Calibration:** upload a photo of your real bed (including `.HEIC`/`.HEIF`) and perspective-warp it top-down via **Automatic bed alignment** (with bed markers) or manual 4-corner alignment to register artwork on pre-printed cards or envelopes; configure signed **X / Y nozzle-to-pen offsets** (front/behind and right/left, with 4-sided red unreachable zones on the canvas), optional **Bed leveling** with a **Custom probe point**, **Dynamic pen up Z**, dry run, and a **Z calibration** test file.
+* **Photo from phone:** click **Photo from phone** on the tool rail, scan the QR code, then take a photo or select one from the phone gallery. After the photo arrives, choose **Use as bed photo** or **Import to canvas**. The hosted site uses `https://relay.a1-plotter.r45id.net`. A local `git clone` run detects this computer's LAN IP so a phone on the same Wi-Fi can upload. The relay keeps the file only until this computer downloads it, or until the 10-minute session expires.
+* **AR preview:** click **AR preview** on the tool rail and scan the QR code to see your design over the live phone camera, anchored to the bed corner markers.
 * **Native `.gcode.3mf`, Accurate A1 Time Estimates & Direct LAN Print:** package `.gcode.3mf` (with compact top-aligned thumbnails that stay clear of the A1 touchscreen HUD), raw `.gcode` with physics-based A1 acceleration/cornering time estimates and dynamic `M73` countdowns, clean `.svg`, or separate per-pen files directly in the browser — or send jobs straight to your A1 over local Wi-Fi (FTPS + MQTT) in the Windows desktop app.
 * **Multilingual Precision Studio UI:** clean 4-tab inspector (`Object`, `Advanced`, `Machine`, `Output`) with collapsible cards, drag-to-scrub numeric controls, `?` tooltips, multi-object group scaling, and built-in language switching (**English** & **Bahasa Indonesia**).
 
@@ -46,7 +48,9 @@ A browser-based vector, CAD, and generative pen plotter studio built specificall
 - **Pure TypeScript CAD DXF importer:** parses `HEADER` (`$INSUNITS` conversion for mm/cm/m/in/ft), `TABLES` (`LAYER` ACI & true-color hex mapping), `BLOCKS`/`INSERT` (offset, scale, rotation), and `ENTITIES` (`LINE`, `LWPOLYLINE` with bulge arcs & closed flags, `POLYLINE`/`VERTEX`/`SEQEND`, `CIRCLE`, `ARC`, `ELLIPSE`, and `SPLINE`) while preserving Y-up CAD orientation.
 - **Single-stroke & outline text:** 22 Hershey fonts (Cyrillic, Greek, symbols, math, astrology, meteorology, music), 13 bundled OFL fonts + custom font uploads (saved in IndexedDB and embedded in `.a1plot.json`), letter/line spacing, alignment, multi-line point/box text with word wrap, **circular** layout, layout **along another path**, and **handwriting realism** jitter.
 - **Image trace (Web Worker):** 11 presets (`Illustration / Anime`, `Clean edges`, `Ink / line art`, `Logo`, `Pencil sketch`, `Photo (hatching)`, `Spiral portrait`, `Squiggle`, `Stipple TSP`, `CMYK color`, `Pen color match`). Source images stay in IndexedDB for non-destructive re-tracing.
-- **Paper & Bed Photo Overlay:** A4/A5/A6/business card/square/custom presets, orientation, margins, paper stock color swatches, **Fit to paper**, **Fill page**, **Clip to paper margin**, and preview-only 4-corner perspective **Bed photo** alignment (supports JPG/PNG/WebP/HEIC).
+- **Paper & Bed Photo Overlay:** A4/A5/A6/business card/square/custom presets, orientation, margins, paper stock color swatches, **Fit to paper**, **Fill page**, **Clip to paper margin**, and preview-only 4-corner perspective **Bed photo** alignment (supports JPG/PNG/WebP/HEIC). **Automatic bed alignment** detects the corner markers of the Bambu Lab A1 bed brackets (at least 3 of 4) and places the corners for you to check before applying; photos without markers use manual placement. Use **Calibrate** in the same dialog to match the photo of a plotted drawing to the drawing on the canvas; the X/Y shift and rotation are saved in the browser and reused for later photos.
+- **Photo from phone:** tool-rail QR pairing through `https://relay.a1-plotter.r45id.net` on the hosted site, or through a local relay with an auto-detected LAN IP when running from source. The phone opens a capture page, uploads one photo, and the desktop asks whether to use it as the bed photo or import it to the canvas.
+- **AR preview:** view-only live overlay on the phone for the 256 × 256 mm bed. The editor sends one transparent PNG of the design, with the saved bed calibration applied, through the hosted HTTPS relay (also when running from source). The phone then tracks the bed corner markers on the device; keep at least 3 of 4 in view. Overlay opacity is adjustable.
 - **Multi-pen & Cut layers:** up to 8 pens with 8 community presets, per-pen color, Z pressure (supports negative values), draw speed, tip size, signed X/Y nozzle offset, pass count, pen-change pauses (`M400 U1`), separate per-pen file export, and dedicated **Cut layer** export.
 - **Path optimization, simulation & A1 time estimation:** nearest-neighbor ordering with direction reversal (offloaded to a Web Worker above 400 paths), **2-Opt path refinement**, **Reloop closed seams**, an animated **simulation** with scrubber, 1x/4x/16x playback, travel-move overlay, resume-from-path export, and a physics-based A1 time estimate (trapezoidal acceleration, 2-pass lookahead cornering, Z-hop, retract, and homing) synced with dynamic `M73` progress and `.gcode.3mf` metadata.
 - **Shape operations, arrays & modifiers:** **Pattern fill** (parallel lines, grid, spiral, hexagon, auto angle, zigzag), **Offset path**, **Auto occlusion** (halo gap + optional text/open-stroke occlusion), **Boolean** ops (union, subtract, intersect, exclude), **Arrays and modifiers** (linear, radial, spiral, mirror, dash, Bow, Bulge, Swirl, Ripple), **Mask**, and **Advanced modifiers** (Line Edit, Hatch, Underlay/Overlay, Morph/Loft, Anamorph, Shatter, Droop, pen palette, object distribution, saved elements).
@@ -92,6 +96,10 @@ Browsers cannot open direct FTPS (port 990) and MQTT (port 8883) connections to 
 
 > **Privacy note:** your printer credentials are only used on `127.0.0.1` to talk to your A1 over your home network. They are kept in your browser's local storage and are never sent to any remote server.
 
+> **Photo from phone:** photos travel through `https://relay.a1-plotter.r45id.net` only as a short-lived mailbox. The relay deletes a photo after this computer downloads it, and drops unused sessions after 10 minutes.
+
+> **AR preview:** one image of the design is held in the relay's memory until the phone downloads it, or for at most 10 minutes. Camera video never leaves the phone.
+
 ### Option 3: Run from Source (macOS / Linux / Developers)
 
 Requires **Node.js 22+**:
@@ -104,6 +112,8 @@ npm run dev
 ```
 
 Open `http://127.0.0.1:3467` (default port **3467**). Direct LAN Print is available in `npm run dev`.
+
+`npm run dev` and `npm start` also start a local photo relay on port **3470**. The relay detects this computer's LAN IPv4 and puts that address in the QR code, so a phone on the same Wi-Fi can open the capture page. Allow Node.js through the firewall if Windows asks. Hosted GitHub Pages still uses `https://relay.a1-plotter.r45id.net`. The relay deploy notes live in [`relay/README.md`](relay/README.md). AR preview always uses the hosted relay because phone browsers only allow the camera over HTTPS.
 
 See [Verification status](#verification-status) for what has been tested on real hardware. Try a dry run with the pen lifted first.
 
@@ -157,7 +167,7 @@ Notes:
 
 ## Pen Height (Z) Calibration Guide
 
-The pen height is set per machine in the **Machine** tab (**Pen down Z** and **Pen up Z**) and can be overridden per pen (**Z down (pressure)**). Both accept negative values: `0` is the default, negative Z moves closer to the bed (down), and `-10` is the bed surface where the nozzle touches the bed. After homing or probing, start G-code raises Z to 30 mm and sets `G92 Z24.9` so pen height stays calibrated.
+The pen height is set per machine in the **Machine** tab (**Pen down Z** and **Pen up Z**) and can be overridden per pen (**Z down (pressure)**). Both accept negative values: `0` is the default, negative Z moves closer to the bed (down), and `-10` is the bed surface where the nozzle touches the bed. After homing or probing, start G-code raises Z to 30 mm and sets `G92 Z24.9` so pen height stays calibrated. After you resume from the pen-mount pause, the head stays at that height while it travels to the first path and only lowers there.
 
 Use **Z calibration** to hold the pen at a set height and see where its tip sits:
 

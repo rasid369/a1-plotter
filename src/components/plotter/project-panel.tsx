@@ -13,13 +13,8 @@ import { useRef, useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
-import {
-  DEFAULT_BED_PHOTO_OPACITY,
-  clampBedPhotoOpacity,
-  storeBedPhoto,
-} from "@/lib/plotter/bed-photo";
+import { clampBedPhotoOpacity } from "@/lib/plotter/bed-photo";
 import { A1_MAX_SPEED } from "@/lib/plotter/defaults";
-import { newId } from "@/lib/plotter/document";
 import { IMAGE_FILE_ACCEPT, isSupportedRasterImage } from "@/lib/plotter/image-file";
 import {
   DEFAULT_PAPER,
@@ -53,7 +48,6 @@ import type {
   PlotterMachineSettings,
 } from "@/lib/plotter/types";
 import { cn } from "@/lib/utils";
-import { BedPhotoDialog } from "./bed-photo-dialog";
 import {
   InspectorCard,
   InspectorGroup,
@@ -81,6 +75,7 @@ export function PaperSection({
   bedPhoto,
   onChange,
   onBedPhoto,
+  onPickBedPhoto,
   hasObjects = false,
   onClipToPaper,
 }: {
@@ -89,6 +84,7 @@ export function PaperSection({
   bedPhoto: BedPhotoSettings | undefined;
   onChange: (paper: PaperSettings | undefined) => void;
   onBedPhoto: (photo: BedPhotoSettings | undefined, history?: boolean) => void;
+  onPickBedPhoto: (file: File) => void;
   hasObjects?: boolean;
   onClipToPaper?: () => void;
 }) {
@@ -97,7 +93,6 @@ export function PaperSection({
   const patch = (next: Partial<PaperSettings>) => onChange({ ...p, ...next });
   const size = paperSize(p);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const scrubHint = t("Drag horizontally to adjust");
 
@@ -108,7 +103,7 @@ export function PaperSection({
       return;
     }
     setPhotoError(null);
-    setPendingFile(file);
+    onPickBedPhoto(file);
   };
 
   return (
@@ -281,7 +276,7 @@ export function PaperSection({
         <InspectorGroup
           title={t("Bed photo")}
           hint={t(
-            "Upload a photo of the bed, mark the four bed corners, and the preview is flattened to a top-down view.",
+            "Upload a photo of the bed and the preview is flattened to a top-down view. Automatic bed alignment places the corners when bed markers are visible; otherwise mark the four bed corners yourself.",
           )}
         >
           <input
@@ -322,23 +317,6 @@ export function PaperSection({
           {photoError && <StudioAlert tone="danger">{photoError}</StudioAlert>}
         </InspectorGroup>
       </InspectorCard>
-
-      {pendingFile && (
-        <BedPhotoDialog
-          file={pendingFile}
-          machine={machine}
-          onClose={() => setPendingFile(null)}
-          onApply={(image) => {
-            const imageId = newId();
-            storeBedPhoto(imageId, image);
-            onBedPhoto({
-              imageId,
-              opacity: bedPhoto?.opacity ?? DEFAULT_BED_PHOTO_OPACITY,
-            });
-            setPendingFile(null);
-          }}
-        />
-      )}
     </>
   );
 }

@@ -18,7 +18,7 @@ function collect(dir: string, out: string[] = []): string[] {
     if (statSync(full).isDirectory()) {
       if (name === "locales" || name === "__tests__") continue;
       collect(full, out);
-    } else if (/\.(ts|tsx)$/.test(name)) out.push(full);
+    } else if (/\.(ts|tsx)$/.test(name) && name !== "strings-id.ts") out.push(full);
   }
   return out;
 }

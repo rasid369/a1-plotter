@@ -35,8 +35,31 @@ export const id: Record<string, string> = {
   "Paper {w} x {h} mm, centered on the bed. The dashed yellow line marks the margin boundary.": "Kertas {w} x {h} mm, ditengahkan di bed. Garis kuning putus-putus menandai batas margin.",
   "Paper is larger than the {w} x {h} mm bed. The drawing area is clipped to the bed, so only the part that fits can be plotted.": "Kertas lebih besar dari bed {w} x {h} mm. Area gambar dipotong mengikuti bed, jadi hanya bagian yang muat yang bisa diplot.",
   "Bed photo": "Foto bed",
-  "Upload a photo of the bed, mark the four bed corners, and the preview is flattened to a top-down view.":
-    "Unggah foto bed, tandai empat sudut bed, lalu preview diluruskan menjadi tampilan dari atas.",
+  "Upload a photo of the bed and the preview is flattened to a top-down view. Automatic bed alignment places the corners when bed markers are visible; otherwise mark the four bed corners yourself.":
+    "Unggah foto bed, lalu preview diluruskan menjadi tampilan dari atas. Pelurusan bed otomatis menempatkan sudut jika penanda bed terlihat; jika tidak, tandai sendiri empat sudut bed.",
+  "Automatic bed alignment": "Pelurusan bed otomatis",
+  "Calibrate": "Kalibrasi",
+  "Done": "Selesai",
+  "Pan view": "Geser tampilan",
+  "Shift X": "Geser X",
+  "Shift Y": "Geser Y",
+  "Alignment calibration": "Kalibrasi pelurusan",
+  "About alignment calibration": "Tentang kalibrasi pelurusan",
+  "Drawing over the bed photo": "Gambar di atas foto bed",
+  "Drag the photo or use the arrow keys until the plotted lines sit under the pink drawing. Scroll to zoom, hold Shift and drag to pan.":
+    "Geser foto atau gunakan tombol panah sampai garis hasil plot berada di bawah gambar merah muda. Gulir untuk zoom, tahan Shift dan geser untuk memindah tampilan.",
+  "Plot a drawing, leave the paper in place, and photograph the bed. Then shift and rotate the photo until the plotted lines match the drawing. The correction is saved in this browser when you apply the photo and is reused for later photos.":
+    "Plot sebuah gambar, biarkan kertas di tempatnya, lalu foto bed. Kemudian geser dan putar foto sampai garis hasil plot cocok dengan gambar. Koreksi disimpan di browser ini saat foto diterapkan dan dipakai lagi untuk foto berikutnya.",
+  "Add the drawing you plotted to the canvas to compare it here.":
+    "Tambahkan gambar yang Anda plot ke kanvas untuk membandingkannya di sini.",
+  "Looking for bed markers...": "Mencari penanda bed...",
+  "Aligned using {n} of {total} markers.": "Diluruskan dengan {n} dari {total} penanda.",
+  "Found {n} of {total} markers. Corners were adjusted manually.": "{n} dari {total} penanda ditemukan. Sudut sudah diatur manual.",
+  "Part of the bed is outside the photo. Retake it or place the corners manually.":
+    "Sebagian bed berada di luar foto. Foto ulang atau tempatkan sudut secara manual.",
+  "The markers do not match the expected layout. Place the corners manually.":
+    "Penanda tidak sesuai tata letak yang diharapkan. Tempatkan sudut secara manual.",
+  "Found {n} of {total} markers. Place the corners manually.": "{n} dari {total} penanda ditemukan. Tempatkan sudut secara manual.",
   "Upload photo": "Unggah foto",
   "Replace photo": "Ganti foto",
   "Remove photo": "Hapus foto",
@@ -1302,4 +1325,31 @@ export const id: Record<string, string> = {
   "Custom pen settings": "Pengaturan pena kustom",
   "How should this DXF be imported?": "Bagaimana DXF ini ingin diimpor?",
   "Import DXF options": "Opsi impor DXF",
+  "AR preview": "Pratinjau AR",
+  "An image of your design is sent once through the online relay and deleted as soon as your phone downloads it. The camera view stays on the phone. Bed corner markers are required.":
+    "Gambar desain Anda dikirim sekali lewat relay online dan langsung dihapus setelah diunduh oleh HP. Tampilan kamera tetap berada di HP. Penanda sudut bed wajib terpasang.",
+  "The online relay could not be reached. Check your internet connection and try again.":
+    "Relay online tidak dapat dihubungi. Periksa koneksi internet lalu coba lagi.",
+  "This relay does not support AR preview yet. It needs to be updated first.":
+    "Relay ini belum mendukung pratinjau AR. Relay perlu diperbarui terlebih dahulu.",
+  "The relay is busy. Wait a minute and try again.": "Relay sedang sibuk. Tunggu satu menit lalu coba lagi.",
+  "The design could not be prepared for AR preview.": "Desain tidak dapat disiapkan untuk pratinjau AR.",
+  "AR preview QR code": "Kode QR pratinjau AR",
+  "Scan with your phone to see the design on the bed.": "Pindai dengan HP untuk melihat desain di atas bed.",
+  "Works once. Expires in {time}.": "Hanya berlaku sekali. Kedaluwarsa dalam {time}.",
+  "This QR code has expired. Create a new one.": "Kode QR ini sudah kedaluwarsa. Buat yang baru.",
+  "New QR code": "Kode QR baru",
+  "Try again": "Coba lagi",
+  "Photo from phone": "Foto dari HP",
+  "Scan the QR code with your phone, take a photo, and it is sent back to this computer. Keep the phone on the same Wi-Fi as this computer when using a local relay. The photo is stored on the relay only until this computer downloads it, or until the session expires.":
+    "Pindai kode QR dengan HP, ambil foto, lalu foto dikirim kembali ke komputer ini. Jika memakai relay lokal, HP harus berada di Wi-Fi yang sama dengan komputer ini. Foto hanya disimpan di relay sampai komputer ini mengunduhnya, atau sampai sesi kedaluwarsa.",
+  "Where should this photo go?": "Foto ini mau dipakai ke mana?",
+  "Preparing a QR code...": "Menyiapkan kode QR...",
+  "Waiting for a photo from the phone...": "Menunggu foto dari HP...",
+  "Use as bed photo": "Pakai sebagai foto bed",
+  "Import to canvas": "Impor ke kanvas",
+  "The photo relay could not be reached.": "Relay foto tidak bisa dihubungi.",
+  "This photo session expired. Start again to get a new QR code.":
+    "Sesi foto ini kedaluwarsa. Mulai lagi untuk mendapatkan kode QR baru.",
+  "The photo could not be downloaded.": "Foto tidak bisa diunduh.",
 };

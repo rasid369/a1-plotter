@@ -4,10 +4,14 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   bedPhotoUrl,
+  DEFAULT_BED_PHOTO_OPACITY,
   ensureBedPhoto,
   getBedPhotosVersion,
+  storeBedPhoto,
   subscribeBedPhotos,
 } from "@/lib/plotter/bed-photo";
+import { newId } from "@/lib/plotter/document";
+import { isSupportedRasterImage } from "@/lib/plotter/image-file";
 import { customProbePoint } from "@/lib/plotter/homing";
 import { DEFAULT_MACHINE } from "@/lib/plotter/machine-defaults";
 import { paperColor, paperRect, printableRect } from "@/lib/plotter/paper";
@@ -16,6 +20,9 @@ import { getStoredImage } from "@/lib/plotter/trace";
 import type { PlotterMachineSettings, ShapeKind } from "@/lib/plotter/types";
 import { useDocument } from "@/lib/plotter/use-document";
 import { useT } from "@/lib/i18n";
+import { supportsBedAlignment } from "@/lib/plotter/bed-alignment";
+import { ArPreviewDialog } from "./ar-preview-dialog";
+import { BedPhotoDialog } from "./bed-photo-dialog";
 import { CanvasEditor } from "./canvas-editor";
 import { DropOverlay, EmptyBedHint, ImportLoadingOverlay, ToastBanner } from "./canvas-overlays";
 import { EditorSidePanel } from "./editor-side-panel";
@@ -36,6 +43,7 @@ import { useShapeOps } from "./hooks/use-shape-ops";
 import { useShortcuts } from "./hooks/use-shortcuts";
 import { useSimulation } from "./hooks/use-simulation";
 import { useToast } from "./hooks/use-toast";
+import { PhonePhotoDialog } from "./phone-photo-dialog";
 import { SimulationBar } from "./simulation-bar";
 import { SvgImportDialog } from "./svg-import-dialog";
 import { ToolRail } from "./tool-rail";
@@ -78,6 +86,9 @@ export function EditorShell() {
   const [confirmReset, setConfirmReset] = useState<"settings" | "project" | null>(null);
   const [lanResumePath, setLanResumePath] = useState<number | null>(null);
   const [mailMergeOpen, setMailMergeOpen] = useState(false);
+  const [phonePhotoOpen, setPhonePhotoOpen] = useState(false);
+  const [arPreviewOpen, setArPreviewOpen] = useState(false);
+  const [pendingBedFile, setPendingBedFile] = useState<File | null>(null);
   const [lanCustomJob, setLanCustomJob] = useState<{
     gcode: string;
     name: string;
@@ -147,6 +158,18 @@ export function EditorShell() {
   const changeTool = useCallback((next: Tool) => setTool(next), []);
   const fitView = useCallback(() => setFitSignal((n) => n + 1), []);
   const openImportPicker = useCallback(() => fileRef.current?.click(), []);
+  const pickBedPhoto = useCallback(
+    (file: File) => {
+      if (!isSupportedRasterImage(file)) {
+        showToast("error", t("Use a JPG, PNG, WebP or HEIC photo of the bed."));
+        return;
+      }
+      setPendingBedFile(file);
+      setTab("machine");
+      setPanelOpen(true);
+    },
+    [showToast, t],
+  );
 
   useShortcuts({
     latest,
@@ -163,6 +186,7 @@ export function EditorShell() {
     saveProject: exporter.saveProject,
     openImportPicker,
     fitView,
+    disabled: pendingBedFile !== null || arPreviewOpen,
   });
 
   const selected = useMemo(
@@ -377,6 +401,41 @@ export function EditorShell() {
         />
       )}
 
+      {phonePhotoOpen && (
+        <PhonePhotoDialog
+          onClose={() => setPhonePhotoOpen(false)}
+          onBedPhoto={pickBedPhoto}
+          onImport={(file) => void imports.importFiles([file])}
+        />
+      )}
+
+      {arPreviewOpen && (
+        <ArPreviewDialog
+          groups={jobState.previewGroups}
+          paper={doc.paper ? paperColor(doc.paper) : "#ffffff"}
+          onClose={() => setArPreviewOpen(false)} />
+      )}
+
+      {pendingBedFile && (
+        <BedPhotoDialog
+          file={pendingBedFile}
+          machine={machine}
+          paths={jobPaths}
+          onClose={() => setPendingBedFile(null)}
+          onApply={(image) => {
+            const imageId = newId();
+            storeBedPhoto(imageId, image);
+            patchDoc({
+              bedPhoto: {
+                imageId,
+                opacity: doc.bedPhoto?.opacity ?? DEFAULT_BED_PHOTO_OPACITY,
+              },
+            });
+            setPendingBedFile(null);
+          }}
+        />
+      )}
+
       {imports.pendingSvg && (
         <SvgImportDialog
           item={imports.pendingSvg}
@@ -441,6 +500,12 @@ export function EditorShell() {
             changeTool("shape");
           }}
           onImport={openImportPicker}
+          onPhonePhoto={() => setPhonePhotoOpen(true)}
+          onArPreview={() => setArPreviewOpen(true)}
+          canArPreview={
+            (canExport || jobState.cutJob.pathCount > 0) &&
+            supportsBedAlignment(machine.bedWidth, machine.bedHeight)
+          }
           onCalibration={imports.addCalibration}
           onToggleSim={simulation.toggle}
           hasImage={hasImageSelected}
@@ -550,6 +615,7 @@ export function EditorShell() {
           canExport={canExport}
           onOpenMailMerge={() => setMailMergeOpen(true)}
           onResetSettings={() => setConfirmReset("settings")}
+          onPickBedPhoto={pickBedPhoto}
         />
       </div>
     </div>

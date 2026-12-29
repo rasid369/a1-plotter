@@ -20,6 +20,7 @@ import {
   Ruler,
   Scissors,
   Shapes,
+  Smartphone,
   Spline,
   Sparkles,
   Square,
@@ -71,6 +72,9 @@ type Props = {
   onTool: (tool: Tool) => void;
   onShapeKind: (kind: ShapeKind) => void;
   onImport: () => void;
+  onPhonePhoto: () => void;
+  onArPreview: () => void;
+  canArPreview: boolean;
   onCalibration: (pattern: CalibrationPattern) => void;
   onToggleSim: () => void;
   hasImage: boolean;
@@ -81,6 +85,26 @@ type Props = {
   onDuplicateSelected: () => void;
 };
 
+/** "AR" lettering inside viewfinder corners. */
+function ArIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M2 7V4a2 2 0 0 1 2-2h3M17 2h3a2 2 0 0 1 2 2v3M22 17v3a2 2 0 0 1-2 2h-3M7 22H4a2 2 0 0 1-2-2v-3" />
+      <path d="M5.5 16 8.25 8 11 16M6.4 13.4h3.7" />
+      <path d="M14 16V8h2.3a2.3 2.3 0 0 1 0 4.6H14M16.2 12.6 18.6 16" />
+    </svg>
+  );
+}
+
 function RailButton({
   icon: Icon,
   label,
@@ -90,7 +114,7 @@ function RailButton({
   badge,
   disabled,
 }: {
-  icon: LucideIcon;
+  icon: LucideIcon | typeof ArIcon;
   label: string;
   shortcut?: string;
   active?: boolean;
@@ -150,6 +174,9 @@ export function ToolRail({
   onTool,
   onShapeKind,
   onImport,
+  onPhonePhoto,
+  onArPreview,
+  canArPreview,
   onCalibration,
   onToggleSim,
   hasImage,
@@ -248,6 +275,8 @@ export function ToolRail({
 
       <Sep />
       <RailButton icon={Upload} label={t("Import SVG, DXF, STL or image")} shortcut="Ctrl+I" onClick={onImport} />
+      <RailButton icon={Smartphone} label={t("Photo from phone")} onClick={onPhonePhoto} />
+      <RailButton icon={ArIcon} label={t("AR preview")} disabled={!canArPreview} onClick={onArPreview} />
 
       <div ref={calibRef} className="shrink-0">
         <RailButton

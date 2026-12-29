@@ -8,8 +8,22 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { LoaderCircle, Maximize, Minus, Plus } from "lucide-react";
+import { LoaderCircle, Maximize, Minus, Plus, ScanLine } from "lucide-react";
+import { InfoTooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
+import { BED_MARKERS, supportsBedAlignment, type BedAlignment } from "@/lib/plotter/bed-alignment";
+import { findBedAlignment } from "@/lib/plotter/bed-alignment-client";
+import {
+  calibrateBedQuad,
+  isCalibrated,
+  loadBedCalibration,
+  MAX_CALIBRATION_ROTATION,
+  MAX_CALIBRATION_SHIFT,
+  NO_CALIBRATION,
+  parseBedCalibration,
+  saveBedCalibration,
+  type BedCalibration,
+} from "@/lib/plotter/bed-calibration";
 import { loadColorImage, rectifyBedPhoto } from "@/lib/plotter/bed-photo";
 import {
   isDegenerateQuad,
@@ -17,14 +31,20 @@ import {
   type Quad,
   type RgbaImage,
 } from "@/lib/plotter/homography";
-import type { PlotterMachineSettings, Point } from "@/lib/plotter/types";
+import type { PlotterMachineSettings, Point, Polyline } from "@/lib/plotter/types";
+import { BedCalibrationView } from "./bed-calibration-view";
 import { ActionButton } from "./editor-ui";
+import { StudioNumberField } from "./inspector-card";
+
+const NO_PATHS: Polyline[] = [];
 
 type Layout = { ox: number; oy: number; dw: number; dh: number; ww: number; wh: number };
 
 type Props = {
   file: File;
   machine: PlotterMachineSettings;
+  /** Drawing in bed millimetres, shown while calibrating. */
+  paths?: Polyline[];
   onApply: (image: RgbaImage) => void;
   onClose: () => void;
 };
@@ -130,7 +150,7 @@ function rgbaUrl(image: RgbaImage, quality = 0.86): string | null {
   return canvas.toDataURL("image/jpeg", quality);
 }
 
-export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
+export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClose }: Props) {
   const t = useT();
   const wrapRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -146,8 +166,22 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
   const [preview, setPreview] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
+  const [detected, setDetected] = useState<{ src: RgbaImage; result: BedAlignment } | null>(null);
   const photoLoading = !error && !(url && src);
   const panDrag = useRef<{ x: number; y: number; pan: Point; moved: boolean } | null>(null);
+  const edited = useRef(false);
+  const autoSupported = supportsBedAlignment(machine.bedWidth, machine.bedHeight);
+  const auto = autoSupported && detected && detected.src === src ? detected.result : null;
+  const [calibration, setCalibration] = useState<BedCalibration>(loadBedCalibration);
+  const [calibrating, setCalibrating] = useState(false);
+  const detectedQuad = auto?.quad ?? null;
+  const autoQuad = useMemo(
+    () => (detectedQuad ? calibrateBedQuad(detectedQuad, calibration) : null),
+    [detectedQuad, calibration],
+  );
+  const showCalibration = calibrating && !!detectedQuad;
+  const autoApplied =
+    !!autoQuad && points.length === 4 && autoQuad.every((p, i) => p.x === points[i].x && p.y === points[i].y);
 
   const corners = useMemo(
     () => CORNER_KEYS.map((key) => t(key)),
@@ -156,11 +190,25 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLInputElement;
       if (e.key === "Escape") {
-        onClose();
+        if (typing) return;
+        if (showCalibration) setCalibrating(false);
+        else onClose();
         return;
       }
-      if (!src || points.length !== 4) return;
+      if (typing || !src || points.length !== 4) return;
+      if (showCalibration && detectedQuad) {
+        const mm = e.shiftKey ? 1 : 0.1;
+        const mx = e.key === "ArrowLeft" ? -mm : e.key === "ArrowRight" ? mm : 0;
+        const my = e.key === "ArrowDown" ? -mm : e.key === "ArrowUp" ? mm : 0;
+        if (!mx && !my) return;
+        e.preventDefault();
+        const next = parseBedCalibration({ ...calibration, x: calibration.x + mx, y: calibration.y + my });
+        setCalibration(next);
+        setPoints(calibrateBedQuad(detectedQuad, next));
+        return;
+      }
       const step = e.shiftKey ? 8 : 1;
       let dx = 0;
       let dy = 0;
@@ -171,6 +219,7 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
       else if (e.key === "Tab") return;
       else return;
       e.preventDefault();
+      edited.current = true;
       setPoints((prev) => {
         const next = prev.map((p, i) =>
           i === active
@@ -186,13 +235,14 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose, src, points.length, active]);
+  }, [onClose, src, points.length, active, showCalibration, detectedQuad, calibration]);
 
   useEffect(() => {
     let alive = true;
     void loadColorImage(file)
       .then((img) => {
         if (!alive) return;
+        edited.current = false;
         setSrc(img);
         setPoints(defaultQuad(img.width, img.height));
         setActive(0);
@@ -208,6 +258,24 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
       alive = false;
     };
   }, [file, t]);
+
+  useEffect(() => {
+    if (!src || !autoSupported) return;
+    let alive = true;
+    void findBedAlignment(file, src)
+      .catch((): BedAlignment => ({ quad: null, markers: [], failure: "markers" }))
+      .then((result) => {
+        if (!alive) return;
+        const saved = loadBedCalibration();
+        setCalibration(saved);
+        setCalibrating(false);
+        setDetected({ src, result });
+        if (result.quad && !edited.current) setPoints(calibrateBedQuad(result.quad, saved));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [file, src, autoSupported]);
 
   useLayoutEffect(() => {
     const wrap = wrapRef.current;
@@ -226,7 +294,7 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
     const observer = new ResizeObserver(update);
     observer.observe(wrap);
     return () => observer.disconnect();
-  }, [src, url, zoom, pan]);
+  }, [src, url, zoom, pan, showCalibration]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -261,7 +329,7 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
     };
     wrap.addEventListener("wheel", onWheel, { passive: false });
     return () => wrap.removeEventListener("wheel", onWheel);
-  }, [src, pan]);
+  }, [src, pan, showCalibration]);
 
   useEffect(() => {
     const quad = asQuad(points);
@@ -314,12 +382,20 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
       : [];
 
   const moveCorner = (index: number, next: Point) => {
+    edited.current = true;
     setPoints((prev) => {
       const copy = prev.map((p, i) => (i === index ? next : p));
       const quad = asQuad(copy);
       if (!quad || !isConvexQuad(quad) || isDegenerateQuad(quad)) return prev;
       return copy;
     });
+  };
+
+  const updateCalibration = (next: BedCalibration) => {
+    if (!detectedQuad) return;
+    const c = parseBedCalibration(next);
+    setCalibration(c);
+    setPoints(calibrateBedQuad(detectedQuad, c));
   };
 
   const hitIndex = (px: number, py: number) =>
@@ -365,6 +441,7 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
     const hit = hitIndex(px, py);
     e.currentTarget.setPointerCapture(e.pointerId);
     if (hit >= 0) {
+      edited.current = true;
       setActive(hit);
       setDrag(hit);
       panDrag.current = null;
@@ -414,6 +491,7 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
       setError(t("The four corners are too close or nearly in a line. Mark the four bed corners again."));
       return;
     }
+    if (detectedQuad) saveBedCalibration(calibration);
     onApply(out);
   };
 
@@ -436,13 +514,15 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
         aria-modal="true"
         aria-busy={photoLoading}
         aria-label={t("Align bed photo")}
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col gap-3 rounded-2xl border border-[var(--editor-line-strong)] bg-[var(--editor-panel)] p-4 shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-5xl flex-col gap-3 overflow-y-auto rounded-2xl border border-[var(--editor-line-strong)] bg-[var(--editor-panel)] p-4 shadow-2xl"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-sm font-semibold">{t("Align bed photo")}</h2>
             <p className="mt-1 text-xs leading-relaxed text-[var(--editor-muted)]">
-              {t("Drag each handle onto a bed corner. Front left is the origin (X0 Y0).")}
+              {showCalibration
+                ? t("Drag the photo or use the arrow keys until the plotted lines sit under the pink drawing. Scroll to zoom, hold Shift and drag to pan.")
+                : t("Drag each handle onto a bed corner. Front left is the origin (X0 Y0).")}
             </p>
           </div>
           <div className="flex items-center gap-2 rounded-lg border border-[var(--editor-line)] bg-[var(--editor-bg)] px-2 py-1.5">
@@ -477,7 +557,7 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className={showCalibration ? "hidden" : "flex flex-wrap items-center gap-1.5"}>
           {corners.map((label, i) => (
             <button
               key={label}
@@ -494,11 +574,20 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
           ))}
         </div>
 
-        <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-[minmax(0,1fr)_11rem]">
+        <div className="grid shrink-0 gap-3 md:min-h-0 md:flex-1 md:shrink md:grid-cols-[minmax(0,1fr)_11rem]">
+          {showCalibration && src && detectedQuad ? (
+            <BedCalibrationView
+              src={src}
+              quad={detectedQuad}
+              paths={paths}
+              value={calibration}
+              onChange={updateCalibration}
+            />
+          ) : (
           <div
             ref={wrapRef}
             tabIndex={0}
-            className="relative h-[58vh] min-h-48 touch-none overflow-hidden rounded-xl border border-[var(--editor-line)] bg-black outline-none focus-visible:ring-2 focus-visible:ring-[var(--editor-accent)]"
+            className="relative h-[42vh] min-h-48 md:h-[58vh] touch-none overflow-hidden rounded-xl border border-[var(--editor-line)] bg-black outline-none focus-visible:ring-2 focus-visible:ring-[var(--editor-accent)]"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -547,6 +636,20 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
                       stroke="#5eead4"
                       strokeWidth={1.6}
                     />
+                    {auto?.markers.map((m) => (
+                      <polygon
+                        key={m.id}
+                        points={m.corners
+                          .map(
+                            (p) =>
+                              `${layout.ox + (p.x / src.width) * layout.dw},${layout.oy + (p.y / src.height) * layout.dh}`,
+                          )
+                          .join(" ")}
+                        fill="none"
+                        stroke={auto.quad ? "#facc15" : "#94a3b8"}
+                        strokeWidth={1.2}
+                      />
+                    ))}
                     {screenPoints.map((p, i) => (
                       <g key={i}>
                         <circle
@@ -634,10 +737,82 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
             </div>
             )}
           </div>
+          )}
 
+          {showCalibration ? (
+            <TooltipProvider>
+              <aside aria-label={t("Alignment calibration")} className="flex flex-col gap-2.5">
+                <div className="flex items-center gap-1">
+                  <h3 className="text-xs font-medium text-[var(--editor-text)]">{t("Alignment calibration")}</h3>
+                  <InfoTooltip
+                    label={t("About alignment calibration")}
+                    content={t(
+                      "Plot a drawing, leave the paper in place, and photograph the bed. Then shift and rotate the photo until the plotted lines match the drawing. The correction is saved in this browser when you apply the photo and is reused for later photos.",
+                    )}
+                  />
+                </div>
+                {paths.length === 0 && (
+                  <p className="text-[11px] leading-snug text-amber-300">
+                    {t("Add the drawing you plotted to the canvas to compare it here.")}
+                  </p>
+                )}
+                <StudioNumberField
+                  id="bed-cal-x"
+                  label={t("Shift X")}
+                  prefix="X"
+                  suffix="mm"
+                  value={calibration.x}
+                  min={-MAX_CALIBRATION_SHIFT}
+                  max={MAX_CALIBRATION_SHIFT}
+                  step={0.1}
+                  digits={2}
+                  scrubTitle={t("Drag horizontally to adjust")}
+                  onCommit={(x) => updateCalibration({ ...calibration, x })}
+                />
+                <StudioNumberField
+                  id="bed-cal-y"
+                  label={t("Shift Y")}
+                  prefix="Y"
+                  suffix="mm"
+                  value={calibration.y}
+                  min={-MAX_CALIBRATION_SHIFT}
+                  max={MAX_CALIBRATION_SHIFT}
+                  step={0.1}
+                  digits={2}
+                  scrubTitle={t("Drag horizontally to adjust")}
+                  onCommit={(y) => updateCalibration({ ...calibration, y })}
+                />
+                <StudioNumberField
+                  id="bed-cal-rotation"
+                  label={t("Rotation")}
+                  prefix="R"
+                  suffix="°"
+                  value={calibration.rotation}
+                  min={-MAX_CALIBRATION_ROTATION}
+                  max={MAX_CALIBRATION_ROTATION}
+                  step={0.05}
+                  digits={2}
+                  scrubTitle={t("Drag horizontally to adjust")}
+                  onCommit={(rotation) => updateCalibration({ ...calibration, rotation })}
+                />
+                <div className="flex gap-1.5">
+                  <ActionButton
+                    className="flex-1"
+                    disabled={!isCalibrated(calibration)}
+                    onClick={() => updateCalibration(NO_CALIBRATION)}
+                  >
+                    {t("Reset")}
+                  </ActionButton>
+                  <ActionButton className="flex-1" onClick={() => setCalibrating(false)}>
+                    {t("Done")}
+                  </ActionButton>
+                </div>
+              </aside>
+            </TooltipProvider>
+          ) : (
           <aside className="flex flex-col gap-2">
             <span className="text-[11px] text-[var(--editor-muted)]">{t("Top-down preview")}</span>
-            <div className="overflow-hidden rounded-lg border border-[var(--editor-line)] bg-black">
+            <div className="w-full max-w-44 overflow-hidden rounded-lg border border-[var(--editor-line)] bg-black">
               {preview ? (
                
                 <img src={preview} alt="" className="block aspect-square w-full object-cover" />
@@ -647,10 +822,81 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
                 </div>
               )}
             </div>
+            {autoSupported && src && (
+              <section
+                aria-label={t("Automatic bed alignment")}
+                className="flex flex-col gap-1.5 rounded-lg border border-[var(--editor-line)] bg-[var(--editor-bg)] p-2"
+              >
+                <h3 className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--editor-text)]">
+                  {auto ? (
+                    <ScanLine className="size-3.5 shrink-0 text-[var(--editor-accent)]" aria-hidden />
+                  ) : (
+                    <LoaderCircle className="size-3.5 shrink-0 animate-spin text-[var(--editor-accent)]" aria-hidden />
+                  )}
+                  {t("Automatic bed alignment")}
+                </h3>
+                <p role="status" aria-live="polite" className="text-[11px] leading-snug text-[var(--editor-muted)]">
+                  {!auto
+                    ? t("Looking for bed markers...")
+                    : auto.quad
+                      ? autoApplied
+                        ? t("Aligned using {n} of {total} markers.", {
+                            n: auto.markers.length,
+                            total: BED_MARKERS.length,
+                          })
+                        : t("Found {n} of {total} markers. Corners were adjusted manually.", {
+                            n: auto.markers.length,
+                            total: BED_MARKERS.length,
+                          })
+                      : auto.failure === "cropped"
+                        ? t("Part of the bed is outside the photo. Retake it or place the corners manually.")
+                        : auto.failure === "mismatch"
+                          ? t("The markers do not match the expected layout. Place the corners manually.")
+                          : t("Found {n} of {total} markers. Place the corners manually.", {
+                              n: auto.markers.length,
+                              total: BED_MARKERS.length,
+                            })}
+                </p>
+                {autoQuad && (
+                  <>
+                    {isCalibrated(calibration) && (
+                      <p className="font-mono text-[10.5px] leading-snug text-[var(--editor-muted)]">
+                        X {calibration.x} · Y {calibration.y} mm · {calibration.rotation}°
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-1.5">
+                      <ActionButton
+                        className="h-7 flex-1 px-2 text-[11px]"
+                        disabled={autoApplied}
+                        onClick={() => {
+                          edited.current = false;
+                          setPoints(autoQuad);
+                          setError(null);
+                        }}
+                      >
+                        {t("Reapply")}
+                      </ActionButton>
+                      <ActionButton
+                        className="h-7 flex-1 px-2 text-[11px]"
+                        onClick={() => {
+                          edited.current = false;
+                          setPoints(autoQuad);
+                          setError(null);
+                          setCalibrating(true);
+                        }}
+                      >
+                        {t("Calibrate")}
+                      </ActionButton>
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
             <p className="text-[11px] leading-relaxed text-[var(--editor-muted)]">
               {t("Scroll to zoom. Drag the photo to pan. Arrow keys nudge the selected corner. Hold Shift for a larger step.")}
             </p>
           </aside>
+          )}
         </div>
 
         {error && <p className="text-xs text-[var(--editor-danger)]">{error}</p>}
@@ -658,11 +904,12 @@ export function BedPhotoDialog({ file, machine, onApply, onClose }: Props) {
           <ActionButton
             onClick={() => {
               if (!src) return;
+              edited.current = true;
               setPoints(defaultQuad(src.width, src.height));
               setActive(0);
               setError(null);
             }}
-            disabled={!src}
+            disabled={!src || showCalibration}
           >
             {t("Reset corners")}
           </ActionButton>

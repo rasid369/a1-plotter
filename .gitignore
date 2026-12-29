@@ -45,3 +45,6 @@ next-env.d.ts
 /.cursor
 AGENTS.md
 /*.jpg
+/relay/data
+/hardware
+/bed-sample

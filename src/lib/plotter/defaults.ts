@@ -9,6 +9,14 @@ export const DEFAULT_NOZZLE_DISTANCE = 32;
 /** Pen sits along X relative to the nozzle, mm (+ right, - left). */
 export const DEFAULT_NOZZLE_OFFSET_X = 0;
 
+/**
+ * Drops the old move that lowered Z to 5 mm at the corner right after resuming,
+ * so the head keeps its safe height until it is above the first path.
+ */
+export function dropLegacyReadyMove(startGcode: string): string {
+  return startGcode.replace(/(^G92 Z(?:24\.9|9\.9)\b[^\r\n]*)(?:\r?\n)+G1 Z5 F3000[^\r\n]*\s*$(?![\s\S])/m, "$1");
+}
+
 /** Derived from user's Bambu Studio A1 Plotter profiles + strip.gcode sample. */
 export const DEFAULT_MACHINE: PlotterMachineSettings = {
   bedWidth: 256,
@@ -42,8 +50,7 @@ G1 X35 Y35 F6000 ; move to the front-left margin corner
 M400 U1 ; pause: mount the pen, then press Resume
 
 ;===== Keep the drawing height calibration (+0.5 mm) =====
-G92 Z24.9 ; equivalent to G92 Z-0.1 at a height of Z30
-G1 Z5 F3000 ; lower to the ready position (the pen tip still hovers safely above the paper)`,
+G92 Z24.9 ; equivalent to G92 Z-0.1 at a height of Z30`,
   endGcode: `;===== Bambu Lab A1 - Pen Plotter End G-code (no stray marks at the end) =====
 M400 ; wait until all drawing moves have fully stopped
 G91 ; relative coordinates

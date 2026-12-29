@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07090b" />
+    <title>A1 Plotter</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-96x96.png" type="image/png" sizes="96x96" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/capture.css" />
+  </head>
+  <body>
+    <header class="brand">
+      <img class="brand-icon" src="/favicon.svg" width="36" height="36" alt="" />
+      <div>
+        <p class="brand-name">A1 Plotter</p>
+        <p class="brand-sub" id="brandSub">Phone photo</p>
+      </div>
+    </header>
+    <main>
+      <section class="card">
+        <h1 id="title">Send a photo</h1>
+        <p id="lead">Take a photo or choose one from the gallery. It is sent to the computer that showed the QR code.</p>
+        <div class="preview-wrap" id="previewWrap" hidden>
+          <img id="preview" alt="" />
+        </div>
+        <div class="actions">
+          <label class="pick">
+            <input id="file" type="file" accept="image/*" capture="environment" />
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+              <circle cx="12" cy="13" r="3.2" />
+            </svg>
+            <span id="pickLabel">Take photo</span>
+          </label>
+          <label class="pick">
+            <input id="gallery" type="file" accept="image/*" />
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3.5" y="5" width="17" height="14" rx="2" />
+              <circle cx="9" cy="10" r="1.4" />
+              <path d="M4.5 16.5 9 12.5l3 2.5 3.5-4 4 5.5" />
+            </svg>
+            <span id="galleryLabel">Select photo</span>
+          </label>
+        </div>
+        <button id="send" type="button" disabled>Send photo</button>
+        <p id="status" role="status"></p>
+      </section>
+    </main>
+    <script src="/capture.js"></script>
+  </body>
+</html>

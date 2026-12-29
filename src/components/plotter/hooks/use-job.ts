@@ -27,6 +27,7 @@ import {
   penOf,
   shiftGroupsToNozzle,
   unreachableZones,
+  type PenGroup,
 } from "@/lib/plotter/pens";
 import type { Pen, PlotDocument, PlotterMachineSettings } from "@/lib/plotter/types";
 import { useOptimizedGroups } from "@/lib/plotter/use-optimized";
@@ -335,10 +336,20 @@ export function useJob({ doc, machine, optimize, twoOpt = false, reloop = false,
     return orderedGroups.flatMap((g) => g.paths.map(() => idx.get(g.pen.id) ?? 0));
   }, [orderedGroups, pens]);
 
+  /** Everything on the bed once, including cut paths that run as a separate job. */
+  const previewGroups = useMemo<PenGroup[]>(
+    () =>
+      includeCutInMain || !cutPlan.cutBedPaths.length
+        ? orderedGroups
+        : [...orderedGroups, { pen: cutPlan.cutPen, paths: cutPlan.cutBedPaths }],
+    [orderedGroups, includeCutInMain, cutPlan],
+  );
+
   return {
     pens,
     activePens,
     orderedGroups,
+    previewGroups,
     optimizeBusy,
     travelSaving,
     jobPaths,

@@ -25,6 +25,8 @@ type Options = {
   saveProject: () => void | Promise<void>;
   openImportPicker: () => void;
   fitView: () => void;
+  /** Suspends every shortcut, for example while a modal dialog owns the keyboard. */
+  disabled?: boolean;
 };
 
 /** Global keyboard shortcuts. Ignored while the user is typing in a form field. */
@@ -35,6 +37,7 @@ export function useShortcuts(options: Options) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const o = opts.current;
+      if (o.disabled) return;
       if (isTypingTarget(e.target)) {
         if (e.key === "Escape" && e.target instanceof HTMLElement)
           e.target.blur();

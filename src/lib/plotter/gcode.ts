@@ -17,6 +17,26 @@ function fmt(n: number, digits = 3): string {
   return String(r);
 }
 
+/** Absolute Z where the start G-code leaves the head, or null when unknown. */
+function zAfterStart(startGcode: string): number | null {
+  let z: number | null = null;
+  let absolute = true;
+  for (const raw of startGcode.split(/\r?\n/)) {
+    const cmd = raw.replace(/;.*$/, "").trim().toUpperCase();
+    if (/^G90\b/.test(cmd)) absolute = true;
+    else if (/^G91\b/.test(cmd)) absolute = false;
+    else if (/^G28\b/.test(cmd)) z = null;
+    else if (/^G(?:0?[01]|92)\s/.test(cmd)) {
+      const m = cmd.match(/\bZ(-?[\d.]+)/);
+      if (!m) continue;
+      const v = Number(m[1]);
+      if (absolute || cmd.startsWith("G92")) z = v;
+      else if (z !== null) z += v;
+    }
+  }
+  return z;
+}
+
 /** Tiny relative E so Bambu Studio classifies the move as Extrude (viewer layers). */
 function eForSegment(a: Point, b: Point): string {
   const len = dist(a, b);
@@ -233,6 +253,13 @@ export function generatePlotterGcode(
   const zF = feed(machine.zHopSpeed);
   const penUp = machine.penUpZ;
   const penDown = machine.penDownZ;
+
+  const first = paths.find((path) => path.length >= 2)?.[0];
+  const startZ = zAfterStart(machine.startGcode);
+  if (first && startZ !== null && startZ > penUp) {
+    // Leave the pen-mount corner at the safe height and only lower above the first path.
+    lines.push(`G1 X${fmt(first.x)} Y${fmt(first.y)} F${travelF}`);
+  }
 
   for (const path of paths) {
     if (path.length < 2) continue;

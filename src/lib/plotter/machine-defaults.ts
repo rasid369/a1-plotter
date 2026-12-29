@@ -1,4 +1,4 @@
-import { DEFAULT_MACHINE as BASE_MACHINE } from "./defaults";
+import { DEFAULT_MACHINE as BASE_MACHINE, dropLegacyReadyMove } from "./defaults";
 import type { PlotterMachineSettings } from "./types";
 
 /** Drops `;` comments (whole-line and trailing) and the blank runs they leave behind. */
@@ -22,7 +22,7 @@ export function stripMachineComments(
 ): PlotterMachineSettings {
   return {
     ...m,
-    startGcode: stripGcodeComments(m.startGcode),
+    startGcode: dropLegacyReadyMove(stripGcodeComments(m.startGcode)),
     endGcode: stripGcodeComments(m.endGcode),
   };
 }

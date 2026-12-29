@@ -1,3 +1,4 @@
+import { dropLegacyReadyMove } from "./defaults";
 import { roundCoord } from "./geometry";
 import { paperRect } from "./paper";
 import type { Bounds, PaperSettings, PlotterMachineSettings, Polyline } from "./types";
@@ -119,7 +120,7 @@ function homingBlock(machine: PlotterMachineSettings, area: LevelingArea): strin
 }
 
 function rewriteLegacyClearance(text: string): string {
-  return text
+  return dropLegacyReadyMove(text)
     .replace(/^G92 Z9\.9\b/m, `G92 Z${HOME_G92_Z}`)
     .replace(/safe height 15 mm/g, `safe height ${HOME_CLEARANCE_Z} mm`);
 }
