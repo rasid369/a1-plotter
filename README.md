@@ -113,7 +113,7 @@ npm run dev
 
 Open `http://127.0.0.1:3467` (default port **3467**). Direct LAN Print is available in `npm run dev`.
 
-`npm run dev` and `npm start` also start a local photo relay on port **3470**. The relay detects this computer's LAN IPv4 and puts that address in the QR code, so a phone on the same Wi-Fi can open the capture page. Allow Node.js through the firewall if Windows asks. Hosted GitHub Pages still uses `https://relay.a1-plotter.r45id.net`. The relay deploy notes live in [`relay/README.md`](relay/README.md). AR preview always uses the hosted relay because phone browsers only allow the camera over HTTPS.
+`npm run dev` and `npm start` also start a local photo relay on port **3470**. The relay detects this computer's LAN IPv4 and puts that address in the QR code, so a phone on the same Wi-Fi can open the capture page. Allow Node.js through the firewall if Windows asks. Hosted GitHub Pages still uses `https://relay.a1-plotter.r45id.net`. AR preview always uses the hosted relay because phone browsers only allow the camera over HTTPS.
 
 See [Verification status](#verification-status) for what has been tested on real hardware. Try a dry run with the pen lifted first.
 
