@@ -19,7 +19,11 @@ export type BedAlignment = {
   quad: Quad | null;
   markers: ArucoMarker[];
   failure?: "markers" | "mismatch" | "cropped";
+  /** Estimated camera position in bed millimetres. */
+  camera?: CameraPosition;
 };
+
+export type CameraPosition = { x: number; y: number; z: number };
 
 const MAX_RMS_MM = 5;
 const MAX_MARKER_MM = 7;
@@ -48,9 +52,38 @@ const norm = (v: Vec3) => Math.hypot(v[0], v[1], v[2]);
 const scale3 = (v: Vec3, s: number): Vec3 => [v[0] * s, v[1] * s, v[2] * s];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+export const DEFAULT_FOCAL = 0.75;
+
+/** Focal length as a fraction of the longer image side, or null when the view is too frontal. */
+export function estimateFocal(h: ArrayLike<number>, width: number, height: number): number | null {
+  const cx = width / 2;
+  const cy = height / 2;
+  const dim = Math.max(width, height);
+  const col = (i: number): Vec3 => [(h[i] - cx * h[6 + i]) / dim, (h[3 + i] - cy * h[6 + i]) / dim, h[6 + i]];
+  const [a1, b1, c1] = col(0);
+  const [a2, b2, c2] = col(1);
+  // The two bed axes must be perpendicular and equally long: A / f^2 + B = 0.
+  const A1 = a1 * a2 + b1 * b2;
+  const B1 = c1 * c2;
+  const A2 = (a1 * a1 + b1 * b1 - a2 * a2 - b2 * b2) / 2;
+  const B2 = (c1 * c1 - c2 * c2) / 2;
+  const scale = (a1 * a1 + b1 * b1 + a2 * a2 + b2 * b2) / 2;
+  const strength = Math.hypot(B1, B2) / scale;
+  if (!(strength > 0.15)) return null;
+  const inv = -(A1 * B1 + A2 * B2) / (A1 * A1 + A2 * A2);
+  if (!(inv > 0)) return null;
+  const f = 1 / Math.sqrt(inv);
+  return f > 0.45 && f < 1.6 ? f : null;
+}
+
 /** Rough camera position above the bed, assuming a typical phone lens. */
-function estimateCamera(h: Float64Array, width: number, height: number): Vec3 | null {
-  const f = 0.75 * Math.max(width, height);
+function estimateCamera(
+  h: ArrayLike<number>,
+  width: number,
+  height: number,
+  focal = DEFAULT_FOCAL,
+): Vec3 | null {
+  const f = focal * Math.max(width, height);
   const cx = width / 2;
   const cy = height / 2;
   const col = (i: number): Vec3 => [(h[i] - cx * h[6 + i]) / f, (h[3 + i] - cy * h[6 + i]) / f, h[6 + i]];
@@ -166,6 +199,7 @@ export function alignFromMarkers(
   width: number,
   height: number,
   maxOutside = MAX_OUTSIDE,
+  focal?: number,
 ): BedAlignment {
   const unique = BED_MARKERS.flatMap((_, id) => candidates.find((m) => m.id === id) ?? []);
   if (unique.length < MIN_MARKERS) return { quad: null, markers: unique, failure: "markers" };
@@ -177,7 +211,11 @@ export function alignFromMarkers(
   if (quad.some((p) => p.x < -mx || p.y < -my || p.x > width + mx || p.y > height + my)) {
     return { quad: null, markers: best.markers, failure: "cropped" };
   }
-  return { quad, markers: best.markers };
+  const lens = focal ?? estimateFocal(best.h, width, height) ?? DEFAULT_FOCAL;
+  const cam = estimateCamera(best.h, width, height, lens) ?? estimateCamera(best.h, width, height);
+  return cam
+    ? { quad, markers: best.markers, camera: { x: cam[0], y: cam[1], z: cam[2] } }
+    : { quad, markers: best.markers };
 }
 
 export function detectBedAlignment(img: RgbaImage): BedAlignment {

@@ -21,6 +21,12 @@ export function arInkColor(color: string, paper: string): string {
   return luminance(paper) > 0.55 && luminance(color) > 0.78 ? "#1e293b" : color;
 }
 
+/** Carries the object thickness in the URL fragment, which never reaches the relay. */
+export function arViewUrl(viewUrl: string, height: number): string {
+  if (!(height > 0)) return viewUrl;
+  return `${viewUrl}${viewUrl.includes("#") ? "&" : "#"}h=${height}`;
+}
+
 export type ArSession = { id: string; viewUrl: string; expiresAt: number };
 export type ArErrorKind = "unreachable" | "unsupported" | "busy" | "render";
 

@@ -238,6 +238,7 @@ export function EditorShell() {
       hop: undefined,
       repeat: undefined,
       bedPhoto: undefined,
+      surfaceHeight: undefined,
     });
     setConfirmReset(null);
     showToast("info", t("Settings restored to default."));
@@ -413,6 +414,8 @@ export function EditorShell() {
         <ArPreviewDialog
           groups={jobState.previewGroups}
           paper={doc.paper ? paperColor(doc.paper) : "#ffffff"}
+          surfaceHeight={doc.surfaceHeight ?? 0}
+          onSurfaceHeight={(h) => patchDoc({ surfaceHeight: h || undefined })}
           onClose={() => setArPreviewOpen(false)} />
       )}
 
@@ -421,11 +424,13 @@ export function EditorShell() {
           file={pendingBedFile}
           machine={machine}
           paths={jobPaths}
+          surfaceHeight={doc.surfaceHeight ?? 0}
           onClose={() => setPendingBedFile(null)}
-          onApply={(image) => {
+          onApply={(image, height) => {
             const imageId = newId();
             storeBedPhoto(imageId, image);
             patchDoc({
+              surfaceHeight: height || undefined,
               bedPhoto: {
                 imageId,
                 opacity: doc.bedPhoto?.opacity ?? DEFAULT_BED_PHOTO_OPACITY,

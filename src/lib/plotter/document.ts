@@ -42,6 +42,7 @@ export function createNewProjectDocument(
     ...(current.pens ? { pens: current.pens.map((p) => ({ ...p })) } : {}),
     ...(current.hop ? { hop: { ...current.hop } } : {}),
     ...(current.bedPhoto ? { bedPhoto: { ...current.bedPhoto } } : {}),
+    ...(current.surfaceHeight ? { surfaceHeight: current.surfaceHeight } : {}),
   };
 }
 

@@ -8,6 +8,8 @@ const en = {
   starting: "Starting camera…",
   stop: "Stop",
   opacity: "Opacity",
+  thickness: "Thickness",
+  noThickness: "Thickness correction is not available from this angle.",
   search: "Point at the bed and keep at least 3 corner markers in view.",
   tracking: "Tracking {n} markers",
   holding: "Keep at least 3 corner markers in view.",

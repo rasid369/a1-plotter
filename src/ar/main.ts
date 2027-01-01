@@ -1,6 +1,8 @@
+import type { CameraPosition } from "../lib/plotter/bed-alignment";
 import { BedTracker, type TrackResult } from "../lib/plotter/bed-tracker";
 import type { TrackRequest } from "../lib/plotter/bed-tracker.worker";
 import type { Quad, RgbaImage } from "../lib/plotter/homography";
+import { MAX_SURFACE_HEIGHT, parseSurfaceHeight, raiseBedQuad } from "../lib/plotter/surface-height";
 import { createOverlay, type Overlay } from "./overlay";
 import { pickStrings } from "./strings";
 
@@ -44,7 +46,36 @@ retryBtn.textContent = t.retry;
 stopBtn.textContent = t.stop;
 
 const id = location.pathname.split("/").pop() || "";
-const token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
+const params = new URLSearchParams(location.hash.slice(1));
+const token = params.get("t") || "";
+
+// Built here so that updating this script alone adds the control.
+const sliders = document.createElement("div");
+sliders.style.cssText = "flex:1;min-width:0;display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:0.6rem";
+opacity.before(sliders);
+const thicknessLabel = document.createElement("label");
+thicknessLabel.htmlFor = "thickness";
+thicknessLabel.textContent = t.thickness;
+const thickness = document.createElement("input");
+thickness.id = "thickness";
+thickness.type = "range";
+thickness.min = "0";
+thickness.max = String(MAX_SURFACE_HEIGHT);
+thickness.step = "0.5";
+thickness.value = String(parseSurfaceHeight(Number(params.get("h"))));
+const thicknessValue = document.createElement("output");
+thicknessValue.htmlFor.add("thickness");
+thicknessValue.style.cssText = "min-width:3.6em;text-align:right;font-variant-numeric:tabular-nums";
+for (const input of [opacity, thickness]) {
+  input.style.cssText = "width:100%;min-width:0;height:2.4rem;margin:0;accent-color:var(--accent)";
+}
+opacity.style.gridColumn = "span 2";
+sliders.append(thicknessLabel, thickness, thicknessValue, el("opacityLabel"), opacity);
+const showThickness = () => {
+  thicknessValue.textContent = `${thickness.value} mm`;
+  thickness.setAttribute("aria-valuetext", thicknessValue.textContent);
+};
+showThickness();
 
 function setStatus(text: string, error = false) {
   status.textContent = text;
@@ -145,6 +176,8 @@ type Session = {
   lastTime: number;
   fresh: boolean;
   quad: Quad | null;
+  camera: CameraPosition | undefined;
+  last: TrackResult | null;
   wake: WakeLockSentinel | null;
 };
 
@@ -164,12 +197,17 @@ function fit() {
 }
 
 function redraw() {
-  if (session) session.overlay.draw(session.quad, Number(opacity.value) / 100);
+  if (!session) return;
+  const { quad, camera, last } = session;
+  const height = Number(thickness.value);
+  session.overlay.draw(quad && raiseBedQuad(quad, camera, height), Number(opacity.value) / 100);
+  if (last) setHint(last.state, last.markers, !!quad && !camera && height > 0);
 }
 
-function setHint(state: TrackResult["state"], markers: number) {
-  const text =
-    state === "tracking" ? t.tracking.replace("{n}", String(markers)) : state === "holding" ? t.holding : t.search;
+function setHint(state: TrackResult["state"], markers: number, noCamera = false) {
+  const text = noCamera
+    ? t.noThickness
+    : state === "tracking" ? t.tracking.replace("{n}", String(markers)) : state === "holding" ? t.holding : t.search;
   if (hint.textContent !== text) hint.textContent = text;
   if (hint.dataset.state !== state) hint.dataset.state = state;
 }
@@ -185,10 +223,11 @@ function onResult(s: Session, result: TrackResult) {
   const sx = shot.width / grab.width;
   const sy = shot.height / grab.height;
   s.quad = result.quad && (result.quad.map((p) => ({ x: (p.x + 0.5) * sx, y: (p.y + 0.5) * sy })) as Quad);
+  s.camera = result.camera;
+  s.last = result;
   if (s.quad) backdropCtx.drawImage(shot, 0, 0);
   if (backdrop.hidden !== !s.quad) backdrop.hidden = !s.quad;
   redraw();
-  setHint(result.state, result.markers);
   // Start on the newest frame right away instead of waiting for the next repaint.
   if (s.worker) capture(s);
 }
@@ -325,6 +364,8 @@ async function start() {
       lastTime: -Infinity,
       fresh: true,
       quad: null,
+      camera: undefined,
+      last: null,
       wake: null,
     };
     s.canvas = el<HTMLCanvasElement>("overlay");
@@ -360,6 +401,15 @@ startBtn.addEventListener("click", () => void start());
 retryBtn.addEventListener("click", () => void load());
 stopBtn.addEventListener("click", stop);
 opacity.addEventListener("input", redraw);
+thickness.addEventListener("input", () => {
+  showThickness();
+  redraw();
+});
+thickness.addEventListener("change", () => {
+  // Keeps the adjusted value across a reload.
+  params.set("h", thickness.value);
+  history.replaceState(null, "", `#${params}`);
+});
 video.addEventListener("resize", fit);
 window.addEventListener("resize", fit);
 window.addEventListener("pagehide", stop);

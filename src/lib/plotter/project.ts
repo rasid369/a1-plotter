@@ -3,6 +3,7 @@ import { parseBedPhoto } from "./bed-photo";
 import { embedUserFonts, type EmbeddedFonts } from "./fonts";
 import { DEFAULT_MACHINE, stripMachineComments } from "./machine-defaults";
 import { clampPasses } from "./passes";
+import { parseSurfaceHeight } from "./surface-height";
 import type { PlotDocument, PlotObject, PlotterMachineSettings } from "./types";
 
 const STORAGE_KEY = "a1plot.project.v1";
@@ -100,6 +101,7 @@ export function parseProject(text: string): {
     ...(isObject(data.machine) ? (data.machine as Partial<PlotterMachineSettings>) : {}),
   });
   const bedPhoto = parseBedPhoto(doc.bedPhoto);
+  const surfaceHeight = parseSurfaceHeight(doc.surfaceHeight);
   const cut = isObject(doc.cut)
     ? {
         ...(typeof doc.cut.includeInMain === "boolean"
@@ -130,6 +132,7 @@ export function parseProject(text: string): {
         : {}),
       ...(cut && Object.keys(cut).length > 0 ? { cut } : {}),
       ...(bedPhoto ? { bedPhoto } : {}),
+      ...(surfaceHeight > 0 ? { surfaceHeight } : {}),
     },
     machine,
     fonts: validFonts(data.fonts),

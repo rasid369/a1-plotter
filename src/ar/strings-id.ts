@@ -8,6 +8,8 @@ export const id: Strings = {
   starting: "Memulai kamera…",
   stop: "Berhenti",
   opacity: "Opasitas",
+  thickness: "Ketebalan",
+  noThickness: "Koreksi ketebalan tidak tersedia dari sudut ini.",
   search: "Arahkan ke bed dan pastikan minimal 3 penanda sudut terlihat.",
   tracking: "Melacak {n} penanda",
   holding: "Pastikan minimal 3 penanda sudut tetap terlihat.",

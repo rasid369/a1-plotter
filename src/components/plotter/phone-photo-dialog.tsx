@@ -1,7 +1,7 @@
 "use client";
 
 import { LoaderCircle } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { InfoTooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
 import {
@@ -15,18 +15,23 @@ import { StudioButton } from "./inspector-card";
 
 type Phase = "connecting" | "waiting" | "choose" | "error";
 
-type Props = {
-  onClose: () => void;
-  onBedPhoto: (file: File) => void;
-  onImport: (file: File) => void;
-};
+type Props = { onClose: () => void } & (
+  | { onBedPhoto: (file: File) => void; onImport: (file: File) => void; onPhoto?: undefined }
+  /** Receives the photo directly, without asking where it should go. */
+  | { onPhoto: (file: File) => void; onBedPhoto?: undefined; onImport?: undefined }
+);
 
-export function PhonePhotoDialog({ onClose, onBedPhoto, onImport }: Props) {
+export function PhonePhotoDialog({ onClose, onBedPhoto, onImport, onPhoto }: Props) {
   const t = useT();
   const [phase, setPhase] = useState<Phase>("connecting");
   const [session, setSession] = useState<RelaySession | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const direct = useRef(onPhoto);
+  useEffect(() => {
+    direct.current = onPhoto;
+  });
   const hint = t(
     "Scan the QR code with your phone, take a photo, and it is sent back to this computer. Keep the phone on the same Wi-Fi as this computer when using a local relay. The photo is stored on the relay only until this computer downloads it, or until the session expires.",
   );
@@ -55,7 +60,7 @@ export function PhonePhotoDialog({ onClose, onBedPhoto, onImport }: Props) {
     return () => {
       alive = false;
     };
-  }, [t]);
+  }, [t, attempt]);
 
   useEffect(() => {
     if (!session || phase !== "waiting") return;
@@ -82,6 +87,10 @@ export function PhonePhotoDialog({ onClose, onBedPhoto, onImport }: Props) {
           try {
             const photo = await downloadRelayPhoto(session);
             if (!alive) return;
+            if (direct.current) {
+              direct.current(photo);
+              return;
+            }
             setFile(photo);
             setPhase("choose");
           } catch {
@@ -151,7 +160,7 @@ export function PhonePhotoDialog({ onClose, onBedPhoto, onImport }: Props) {
             </>
           )}
 
-          {phase === "choose" && file && (
+          {phase === "choose" && file && onBedPhoto && onImport && (
             <div className="flex flex-col gap-2">
               <StudioButton
                 tone="primary"
@@ -174,13 +183,26 @@ export function PhonePhotoDialog({ onClose, onBedPhoto, onImport }: Props) {
           )}
 
           {phase === "error" && error && (
-            <p className="text-xs leading-relaxed text-red-300">{error}</p>
+            <p role="alert" className="text-xs leading-relaxed text-red-300">{error}</p>
           )}
 
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
             <StudioButton tone="ghost" onClick={onClose}>
               {t("Cancel")}
             </StudioButton>
+            {phase === "error" && (
+              <StudioButton
+                tone="primary"
+                onClick={() => {
+                  setSession(null);
+                  setError(null);
+                  setPhase("connecting");
+                  setAttempt((n) => n + 1);
+                }}
+              >
+                {t("Try again")}
+              </StudioButton>
+            )}
           </div>
         </div>
       </div>

@@ -1352,4 +1352,29 @@ export const id: Record<string, string> = {
   "This photo session expired. Start again to get a new QR code.":
     "Sesi foto ini kedaluwarsa. Mulai lagi untuk mendapatkan kode QR baru.",
   "The photo could not be downloaded.": "Foto tidak bisa diunduh.",
+  "Object thickness": "Ketebalan objek",
+  "Height of the surface you draw on, measured from the plate. Use it for thick objects such as a book or box. It only corrects the preview and does not change the G-code.":
+    "Tinggi permukaan yang akan digambari, diukur dari plate. Gunakan untuk objek tebal seperti buku atau kotak. Hanya mengoreksi pratinjau dan tidak mengubah G-code.",
+  "Adjust object thickness": "Atur ketebalan objek",
+  "Measure from 2 photos": "Ukur dari 2 foto",
+  "Thickness correction is not available for this photo.": "Koreksi ketebalan tidak tersedia untuk foto ini.",
+  "Leave the object in place and take a second photo from a clearly different angle. Then click the same point on top of the object in both photos.":
+    "Biarkan objek di tempatnya dan ambil foto kedua dari sudut yang jelas berbeda. Lalu klik titik yang sama di permukaan atas objek pada kedua foto.",
+  "The bed markers were not found in the second photo. Choose a photo that shows the whole bed.":
+    "Penanda bed tidak ditemukan di foto kedua. Pilih foto yang memperlihatkan seluruh bed.",
+  "Choose a second photo of the same setup.": "Pilih foto kedua dari susunan yang sama.",
+  "Mark the same point in both photos. Scroll to zoom, drag to pan, and use the arrow keys to nudge.":
+    "Tandai titik yang sama di kedua foto. Gulir untuk zoom, seret untuk menggeser, dan gunakan tombol panah untuk penyesuaian halus.",
+  "Measured thickness: {mm} mm": "Ketebalan terukur: {mm} mm",
+  "The two photos were taken from angles that are too similar. Choose a photo from another side.":
+    "Kedua foto diambil dari sudut yang terlalu mirip. Pilih foto dari sisi lain.",
+  "The measured thickness is outside 0 to {max} mm. Check the marked points.":
+    "Ketebalan terukur di luar rentang 0 sampai {max} mm. Periksa titik yang ditandai.",
+  "The two points do not match. Mark the same spot in both photos, along the dashed line.":
+    "Kedua titik tidak cocok. Tandai tempat yang sama di kedua foto, di sepanjang garis putus-putus.",
+  "First photo": "Foto pertama",
+  "Second photo": "Foto kedua",
+  "Choose second photo": "Pilih foto kedua",
+  "Change photo": "Ganti foto",
+  "Use thickness": "Gunakan ketebalan",
 };

@@ -31,10 +31,13 @@ import {
   type Quad,
   type RgbaImage,
 } from "@/lib/plotter/homography";
+import { raiseBedQuad } from "@/lib/plotter/surface-height";
 import type { PlotterMachineSettings, Point, Polyline } from "@/lib/plotter/types";
 import { BedCalibrationView } from "./bed-calibration-view";
 import { ActionButton } from "./editor-ui";
 import { StudioNumberField } from "./inspector-card";
+import { SurfaceHeightField } from "./surface-height-field";
+import { ThicknessMeasureView } from "./thickness-measure-view";
 
 const NO_PATHS: Polyline[] = [];
 
@@ -45,7 +48,8 @@ type Props = {
   machine: PlotterMachineSettings;
   /** Drawing in bed millimetres, shown while calibrating. */
   paths?: Polyline[];
-  onApply: (image: RgbaImage) => void;
+  surfaceHeight?: number;
+  onApply: (image: RgbaImage, surfaceHeight: number) => void;
   onClose: () => void;
 };
 
@@ -150,7 +154,7 @@ function rgbaUrl(image: RgbaImage, quality = 0.86): string | null {
   return canvas.toDataURL("image/jpeg", quality);
 }
 
-export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClose }: Props) {
+export function BedPhotoDialog({ file, machine, paths = NO_PATHS, surfaceHeight = 0, onApply, onClose }: Props) {
   const t = useT();
   const wrapRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -174,7 +178,16 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClo
   const auto = autoSupported && detected && detected.src === src ? detected.result : null;
   const [calibration, setCalibration] = useState<BedCalibration>(loadBedCalibration);
   const [calibrating, setCalibrating] = useState(false);
-  const detectedQuad = auto?.quad ?? null;
+  const [thickness, setThickness] = useState(surfaceHeight);
+  const [measuring, setMeasuring] = useState(false);
+  const phoneOpen = useRef(false);
+  const bedQuad = auto?.quad ?? null;
+  const camera = auto?.camera;
+  const detectedQuad = useMemo(
+    () => (bedQuad ? raiseBedQuad(bedQuad, camera, thickness) : null),
+    [bedQuad, camera, thickness],
+  );
+  const showMeasure = measuring && !!bedQuad && !!camera;
   const autoQuad = useMemo(
     () => (detectedQuad ? calibrateBedQuad(detectedQuad, calibration) : null),
     [detectedQuad, calibration],
@@ -190,14 +203,16 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClo
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (phoneOpen.current) return;
       const typing = e.target instanceof HTMLInputElement;
       if (e.key === "Escape") {
         if (typing) return;
-        if (showCalibration) setCalibrating(false);
+        if (showMeasure) setMeasuring(false);
+        else if (showCalibration) setCalibrating(false);
         else onClose();
         return;
       }
-      if (typing || !src || points.length !== 4) return;
+      if (typing || showMeasure || !src || points.length !== 4) return;
       if (showCalibration && detectedQuad) {
         const mm = e.shiftKey ? 1 : 0.1;
         const mx = e.key === "ArrowLeft" ? -mm : e.key === "ArrowRight" ? mm : 0;
@@ -235,7 +250,7 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClo
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose, src, points.length, active, showCalibration, detectedQuad, calibration]);
+  }, [onClose, src, points.length, active, showCalibration, showMeasure, detectedQuad, calibration]);
 
   useEffect(() => {
     let alive = true;
@@ -270,12 +285,14 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClo
         setCalibration(saved);
         setCalibrating(false);
         setDetected({ src, result });
-        if (result.quad && !edited.current) setPoints(calibrateBedQuad(result.quad, saved));
+        if (result.quad && !edited.current) {
+          setPoints(calibrateBedQuad(raiseBedQuad(result.quad, result.camera, surfaceHeight), saved));
+        }
       });
     return () => {
       alive = false;
     };
-  }, [file, src, autoSupported]);
+  }, [file, src, autoSupported, surfaceHeight]);
 
   useLayoutEffect(() => {
     const wrap = wrapRef.current;
@@ -294,7 +311,7 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClo
     const observer = new ResizeObserver(update);
     observer.observe(wrap);
     return () => observer.disconnect();
-  }, [src, url, zoom, pan, showCalibration]);
+  }, [src, url, zoom, pan, showCalibration, showMeasure]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -329,7 +346,7 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClo
     };
     wrap.addEventListener("wheel", onWheel, { passive: false });
     return () => wrap.removeEventListener("wheel", onWheel);
-  }, [src, pan, showCalibration]);
+  }, [src, pan, showCalibration, showMeasure]);
 
   useEffect(() => {
     const quad = asQuad(points);
@@ -396,6 +413,14 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClo
     const c = parseBedCalibration(next);
     setCalibration(c);
     setPoints(calibrateBedQuad(detectedQuad, c));
+  };
+
+  const updateThickness = (next: number) => {
+    if (!bedQuad) return;
+    edited.current = false;
+    setThickness(next);
+    setPoints(calibrateBedQuad(raiseBedQuad(bedQuad, camera, next), calibration));
+    setError(null);
   };
 
   const hitIndex = (px: number, py: number) =>
@@ -492,7 +517,7 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClo
       return;
     }
     if (detectedQuad) saveBedCalibration(calibration);
-    onApply(out);
+    onApply(out, thickness);
   };
 
   const loupeSide =
@@ -520,7 +545,9 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClo
           <div className="min-w-0">
             <h2 className="text-sm font-semibold">{t("Align bed photo")}</h2>
             <p className="mt-1 text-xs leading-relaxed text-[var(--editor-muted)]">
-              {showCalibration
+              {showMeasure
+                ? t("Leave the object in place and take a second photo from a clearly different angle. Then click the same point on top of the object in both photos.")
+                : showCalibration
                 ? t("Drag the photo or use the arrow keys until the plotted lines sit under the pink drawing. Scroll to zoom, hold Shift and drag to pan.")
                 : t("Drag each handle onto a bed corner. Front left is the origin (X0 Y0).")}
             </p>
@@ -557,7 +584,7 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClo
           </div>
         </div>
 
-        <div className={showCalibration ? "hidden" : "flex flex-wrap items-center gap-1.5"}>
+        <div className={showCalibration || showMeasure ? "hidden" : "flex flex-wrap items-center gap-1.5"}>
           {corners.map((label, i) => (
             <button
               key={label}
@@ -574,6 +601,19 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClo
           ))}
         </div>
 
+        {showMeasure && url && src && bedQuad && camera ? (
+          <ThicknessMeasureView
+            first={{ url, width: src.width, height: src.height, quad: bedQuad, camera }}
+            onCancel={() => setMeasuring(false)}
+            onPhoneOpen={(open) => {
+              phoneOpen.current = open;
+            }}
+            onDone={(h) => {
+              updateThickness(h);
+              setMeasuring(false);
+            }}
+          />
+        ) : (
         <div className="grid shrink-0 gap-3 md:min-h-0 md:flex-1 md:shrink md:grid-cols-[minmax(0,1fr)_11rem]">
           {showCalibration && src && detectedQuad ? (
             <BedCalibrationView
@@ -888,6 +928,20 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClo
                         {t("Calibrate")}
                       </ActionButton>
                     </div>
+                    <div className="mt-1 flex flex-col gap-1.5 border-t border-[var(--editor-line)] pt-2">
+                      {camera ? (
+                        <TooltipProvider>
+                          <SurfaceHeightField id="bed-thickness" value={thickness} onChange={updateThickness} />
+                          <ActionButton className="h-7 px-2 text-[11px]" onClick={() => setMeasuring(true)}>
+                            {t("Measure from 2 photos")}
+                          </ActionButton>
+                        </TooltipProvider>
+                      ) : (
+                        <p className="text-[11px] leading-snug text-amber-300">
+                          {t("Thickness correction is not available for this photo.")}
+                        </p>
+                      )}
+                    </div>
                   </>
                 )}
               </section>
@@ -898,9 +952,10 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, onApply, onClo
           </aside>
           )}
         </div>
+        )}
 
         {error && <p className="text-xs text-[var(--editor-danger)]">{error}</p>}
-        <div className="flex justify-end gap-2">
+        <div className={showMeasure ? "hidden" : "flex justify-end gap-2"}>
           <ActionButton
             onClick={() => {
               if (!src) return;

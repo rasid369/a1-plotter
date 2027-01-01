@@ -346,5 +346,7 @@ export type PlotDocument = {
   hop?: HopSettings;
   repeat?: RepeatSettings;
   bedPhoto?: BedPhotoSettings;
+  /** Thickness in mm of the object on the plate. Preview only. */
+  surfaceHeight?: number;
   cut?: CutExportSettings;
 };

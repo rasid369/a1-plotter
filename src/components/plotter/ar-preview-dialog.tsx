@@ -1,14 +1,15 @@
 "use client";
 
 import { LoaderCircle } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { InfoTooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
-import { ArError, renderArPng, sendArDesign, type ArErrorKind, type ArSession } from "@/lib/plotter/ar-preview";
+import { ArError, arViewUrl, renderArPng, sendArDesign, type ArErrorKind, type ArSession } from "@/lib/plotter/ar-preview";
 import { loadBedCalibration } from "@/lib/plotter/bed-calibration";
 import type { PenGroup } from "@/lib/plotter/pens";
 import { qrSvg } from "@/lib/plotter/qr-svg";
 import { StudioButton } from "./inspector-card";
+import { SurfaceHeightField } from "./surface-height-field";
 
 type State =
   | { phase: "sending" }
@@ -23,14 +24,24 @@ function clock(ms: number): string {
 export function ArPreviewDialog({
   groups,
   paper,
-  onClose,
+  surfaceHeight = 0,
+  onSurfaceHeight,
+  onClose: close,
 }: {
   groups: PenGroup[];
   paper: string;
+  surfaceHeight?: number;
+  onSurfaceHeight: (height: number) => void;
   onClose: () => void;
 }) {
   const t = useT();
   const [design] = useState({ groups, paper });
+  const [thickness, setThickness] = useState(surfaceHeight);
+  // Saved once on close so dragging the slider adds a single undo step.
+  const onClose = useCallback(() => {
+    if (thickness !== surfaceHeight) onSurfaceHeight(thickness);
+    close();
+  }, [thickness, surfaceHeight, onSurfaceHeight, close]);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<State>({ phase: "sending" });
   const [now, setNow] = useState(0);
@@ -45,7 +56,8 @@ export function ArPreviewDialog({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      const typing = e.target instanceof HTMLInputElement && e.target.type !== "range";
+      if (e.key === "Escape" && !typing) onClose();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -84,7 +96,10 @@ export function ArPreviewDialog({
     return () => window.clearInterval(timer);
   }, [session]);
 
-  const svg = useMemo(() => (session ? qrSvg(session.viewUrl) : ""), [session]);
+  const svg = useMemo(
+    () => (session ? qrSvg(arViewUrl(session.viewUrl, thickness)) : ""),
+    [session, thickness],
+  );
   const left = session ? session.expiresAt - now : 0;
 
   const errors: Record<ArErrorKind, string> = {
@@ -161,6 +176,12 @@ export function ArPreviewDialog({
               {errors[state.kind]}
             </p>
           )}
+
+          <SurfaceHeightField
+            id="ar-thickness"
+            value={thickness}
+            onChange={setThickness}
+          />
 
           <div className="flex justify-end gap-2">
             <StudioButton tone="ghost" onClick={onClose}>
