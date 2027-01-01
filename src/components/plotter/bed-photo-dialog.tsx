@@ -11,9 +11,10 @@ import {
 import { LoaderCircle, Maximize, Minus, Plus, ScanLine } from "lucide-react";
 import { InfoTooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
-import { BED_MARKERS, supportsBedAlignment, type BedAlignment } from "@/lib/plotter/bed-alignment";
+import { BED_MARKERS, supportsBedAlignment, type BedAlignment, type CameraPosition } from "@/lib/plotter/bed-alignment";
 import { findBedAlignment } from "@/lib/plotter/bed-alignment-client";
 import {
+  calibrateBedPoint,
   calibrateBedQuad,
   isCalibrated,
   loadBedCalibration,
@@ -31,7 +32,6 @@ import {
   type Quad,
   type RgbaImage,
 } from "@/lib/plotter/homography";
-import { raiseBedQuad } from "@/lib/plotter/surface-height";
 import type { PlotterMachineSettings, Point, Polyline } from "@/lib/plotter/types";
 import { BedCalibrationView } from "./bed-calibration-view";
 import { ActionButton } from "./editor-ui";
@@ -49,7 +49,7 @@ type Props = {
   /** Drawing in bed millimetres, shown while calibrating. */
   paths?: Polyline[];
   surfaceHeight?: number;
-  onApply: (image: RgbaImage, surfaceHeight: number) => void;
+  onApply: (image: RgbaImage, surfaceHeight: number, camera?: CameraPosition) => void;
   onClose: () => void;
 };
 
@@ -183,10 +183,7 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, surfaceHeight 
   const phoneOpen = useRef(false);
   const bedQuad = auto?.quad ?? null;
   const camera = auto?.camera;
-  const detectedQuad = useMemo(
-    () => (bedQuad ? raiseBedQuad(bedQuad, camera, thickness) : null),
-    [bedQuad, camera, thickness],
-  );
+  const detectedQuad = bedQuad;
   const showMeasure = measuring && !!bedQuad && !!camera;
   const autoQuad = useMemo(
     () => (detectedQuad ? calibrateBedQuad(detectedQuad, calibration) : null),
@@ -286,13 +283,13 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, surfaceHeight 
         setCalibrating(false);
         setDetected({ src, result });
         if (result.quad && !edited.current) {
-          setPoints(calibrateBedQuad(raiseBedQuad(result.quad, result.camera, surfaceHeight), saved));
+          setPoints(calibrateBedQuad(result.quad, saved));
         }
       });
     return () => {
       alive = false;
     };
-  }, [file, src, autoSupported, surfaceHeight]);
+  }, [file, src, autoSupported]);
 
   useLayoutEffect(() => {
     const wrap = wrapRef.current;
@@ -416,10 +413,7 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, surfaceHeight 
   };
 
   const updateThickness = (next: number) => {
-    if (!bedQuad) return;
-    edited.current = false;
     setThickness(next);
-    setPoints(calibrateBedQuad(raiseBedQuad(bedQuad, camera, next), calibration));
     setError(null);
   };
 
@@ -517,7 +511,13 @@ export function BedPhotoDialog({ file, machine, paths = NO_PATHS, surfaceHeight 
       return;
     }
     if (detectedQuad) saveBedCalibration(calibration);
-    onApply(out, thickness);
+    const savedCamera = camera
+      ? {
+          ...calibrateBedPoint({ x: camera.x, y: camera.y }, calibration),
+          z: camera.z,
+        }
+      : undefined;
+    onApply(out, thickness, savedCamera);
   };
 
   const loupeSide =

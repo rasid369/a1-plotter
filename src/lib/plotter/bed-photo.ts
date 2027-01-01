@@ -1,4 +1,5 @@
 import { tr } from "@/lib/i18n";
+import type { CameraPosition } from "./bed-alignment";
 import { warpQuadToRect, type Quad, type RgbaImage } from "./homography";
 import { rasterImageBlob } from "./image-file";
 
@@ -9,7 +10,26 @@ export const BED_PHOTO_OUT_MAX = 1024;
 export type BedPhotoSettings = {
   imageId: string;
   opacity: number;
+  /** Camera used to align the photo, in canvas millimetres. */
+  camera?: CameraPosition;
 };
+
+function parseCamera(v: unknown): CameraPosition | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const rec = v as { x?: unknown; y?: unknown; z?: unknown };
+  if (
+    typeof rec.x !== "number" ||
+    typeof rec.y !== "number" ||
+    typeof rec.z !== "number" ||
+    !Number.isFinite(rec.x) ||
+    !Number.isFinite(rec.y) ||
+    !Number.isFinite(rec.z) ||
+    rec.z <= 0
+  ) {
+    return undefined;
+  }
+  return { x: rec.x, y: rec.y, z: rec.z };
+}
 
 export function clampBedPhotoOpacity(v: number): number {
   if (!Number.isFinite(v)) return DEFAULT_BED_PHOTO_OPACITY;
@@ -18,11 +38,12 @@ export function clampBedPhotoOpacity(v: number): number {
 
 export function parseBedPhoto(v: unknown): BedPhotoSettings | undefined {
   if (!v || typeof v !== "object") return undefined;
-  const rec = v as { imageId?: unknown; opacity?: unknown };
+  const rec = v as { imageId?: unknown; opacity?: unknown; camera?: unknown };
   if (typeof rec.imageId !== "string" || !rec.imageId) return undefined;
   const opacity =
     typeof rec.opacity === "number" ? clampBedPhotoOpacity(rec.opacity) : DEFAULT_BED_PHOTO_OPACITY;
-  return { imageId: rec.imageId, opacity };
+  const camera = parseCamera(rec.camera);
+  return camera ? { imageId: rec.imageId, opacity, camera } : { imageId: rec.imageId, opacity };
 }
 
 export function bedPhotoOutputSize(

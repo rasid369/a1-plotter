@@ -20,7 +20,7 @@ export function SurfaceHeightField({
         id={id}
         label={t("Object thickness")}
         hint={t(
-          "Height of the surface you draw on, measured from the plate. Use it for thick objects such as a book or box. It only corrects the preview and does not change the G-code.",
+          "Height of the surface you draw on, measured from the plate. Use it for thick objects such as a book or box. The bed photo stays on the plate. The drawing preview and AR overlay follow this surface. G-code does not change.",
         )}
         prefix="Z"
         suffix="mm"

@@ -324,6 +324,8 @@ export type BedPhotoSettings = {
   imageId: string;
   /** Overlay opacity from 0 to 1. */
   opacity: number;
+  /** Camera used to align the photo, in canvas millimetres. */
+  camera?: { x: number; y: number; z: number };
 };
 
 /** Export options for objects marked with role = "cut" (drag knife or separate outline pass). */
@@ -346,7 +348,7 @@ export type PlotDocument = {
   hop?: HopSettings;
   repeat?: RepeatSettings;
   bedPhoto?: BedPhotoSettings;
-  /** Thickness in mm of the object on the plate. Preview only. */
+  /** Thickness in mm of the object on the plate. Shifts the canvas and AR preview only. */
   surfaceHeight?: number;
   cut?: CutExportSettings;
 };

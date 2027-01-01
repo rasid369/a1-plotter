@@ -5,7 +5,14 @@ import { createNewProjectDocument } from "../document";
 import { homographyFromQuads, type Quad } from "../homography";
 import { DEFAULT_MACHINE } from "../machine-defaults";
 import { parseProject, serializeProject } from "../project";
-import { measureSurfaceHeight, parseSurfaceHeight, raiseBedQuad, surfaceGuide } from "../surface-height";
+import {
+  appearOnSurface,
+  measureSurfaceHeight,
+  parseSurfaceHeight,
+  penFromSurface,
+  raiseBedQuad,
+  surfaceGuide,
+} from "../surface-height";
 import type { Point } from "../types";
 
 const W = 1000;
@@ -73,6 +80,18 @@ describe("surface height", () => {
     expect(raiseBedQuad(v.quad, v.camera, 0)).toBe(v.quad);
     expect(raiseBedQuad(v.quad, undefined, 30)).toBe(v.quad);
     raiseBedQuad(v.quad, v.camera, 30).forEach((p, i) => expect(dist(p, v.project(BED[i], 30))).toBeLessThan(1.5));
+  });
+
+  it("maps a pen point onto the surface and back", () => {
+    const camera = { x: 80, y: -40, z: 450 };
+    const pen = { x: 150, y: 110 };
+    const shown = appearOnSurface(pen, camera, 40);
+    expect(shown.x).not.toBeCloseTo(pen.x, 3);
+    const back = penFromSurface(shown, camera, 40);
+    expect(back.x).toBeCloseTo(pen.x, 6);
+    expect(back.y).toBeCloseTo(pen.y, 6);
+    expect(appearOnSurface(pen, camera, 0)).toEqual(pen);
+    expect(penFromSurface(pen, undefined, 40)).toEqual(pen);
   });
 
   it("measures thickness from two views", () => {

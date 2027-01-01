@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { CameraPosition } from "@/lib/plotter/bed-alignment";
 import { segmentAt, type Simulation } from "@/lib/plotter/simulate";
+import { appearOnSurface, surfaceScale } from "@/lib/plotter/surface-height";
 
 const FALLBACK_COLOR = "#2dd4bf";
 
@@ -16,9 +18,10 @@ type Props = {
   view: ViewState;
   width: number;
   height: number;
+  surface?: { height: number; camera: CameraPosition } | null;
 };
 
-export function SimLayer({ sim, time, showTravel, colors, tips, view, width, height }: Props) {
+export function SimLayer({ sim, time, showTravel, colors, tips, view, width, height, surface = null }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -37,8 +40,9 @@ export function SimLayer({ sim, time, showTravel, colors, tips, view, width, hei
     ctx.clearRect(0, 0, width, height);
 
     const { k, tx, ty } = view;
-    const X = (x: number) => tx + x * k;
-    const Y = (y: number) => ty - y * k;
+    const at = (x: number, y: number) => appearOnSurface({ x, y }, surface?.camera, surface?.height ?? 0);
+    const X = (x: number, y: number) => tx + at(x, y).x * k;
+    const Y = (x: number, y: number) => ty - at(x, y).y * k;
     const idx = segmentAt(sim, time);
     if (idx < 0) return;
 
@@ -56,15 +60,16 @@ export function SimLayer({ sim, time, showTravel, colors, tips, view, width, hei
       ctx.beginPath();
       for (let i = 0; i < idx; i++) {
         if (sim.draw[i]) continue;
-        ctx.moveTo(X(sim.ax[i]), Y(sim.ay[i]));
-        ctx.lineTo(X(sim.bx[i]), Y(sim.by[i]));
+        ctx.moveTo(X(sim.ax[i], sim.ay[i]), Y(sim.ax[i], sim.ay[i]));
+        ctx.lineTo(X(sim.bx[i], sim.by[i]), Y(sim.bx[i], sim.by[i]));
       }
       ctx.stroke();
       ctx.setLineDash([]);
     }
 
     const colorOf = (i: number) => colors[sim.pen[i]] ?? colors[0] ?? FALLBACK_COLOR;
-    const widthOf = (i: number) => Math.max(1.2, (tips?.[sim.pen[i]] ?? 0.4) * k);
+    const widthOf = (i: number) =>
+      Math.max(1.2, (tips?.[sim.pen[i]] ?? 0.4) * k * surfaceScale(surface?.camera, surface?.height ?? 0));
     let runKey = "";
     let open = false;
     for (let i = 0; i < idx; i++) {
@@ -80,8 +85,8 @@ export function SimLayer({ sim, time, showTravel, colors, tips, view, width, hei
         runKey = key;
         open = true;
       }
-      ctx.moveTo(X(sim.ax[i]), Y(sim.ay[i]));
-      ctx.lineTo(X(sim.bx[i]), Y(sim.by[i]));
+      ctx.moveTo(X(sim.ax[i], sim.ay[i]), Y(sim.ax[i], sim.ay[i]));
+      ctx.lineTo(X(sim.bx[i], sim.by[i]), Y(sim.bx[i], sim.by[i]));
     }
     if (open) ctx.stroke();
     const activeColor = colorOf(idx);
@@ -93,22 +98,22 @@ export function SimLayer({ sim, time, showTravel, colors, tips, view, width, hei
 
     if (sim.draw[idx]) {
       ctx.beginPath();
-      ctx.moveTo(X(sim.ax[idx]), Y(sim.ay[idx]));
-      ctx.lineTo(X(px), Y(py));
+      ctx.moveTo(X(sim.ax[idx], sim.ay[idx]), Y(sim.ax[idx], sim.ay[idx]));
+      ctx.lineTo(X(px, py), Y(px, py));
       ctx.stroke();
     } else if (showTravel) {
       ctx.strokeStyle = "rgba(245, 158, 11, 0.9)";
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
-      ctx.moveTo(X(sim.ax[idx]), Y(sim.ay[idx]));
-      ctx.lineTo(X(px), Y(py));
+      ctx.moveTo(X(sim.ax[idx], sim.ay[idx]), Y(sim.ax[idx], sim.ay[idx]));
+      ctx.lineTo(X(px, py), Y(px, py));
       ctx.stroke();
       ctx.setLineDash([]);
     }
 
     const down = sim.draw[idx] === 1;
     ctx.beginPath();
-    ctx.arc(X(px), Y(py), down ? 5 : 4, 0, Math.PI * 2);
+    ctx.arc(X(px, py), Y(px, py), down ? 5 : 4, 0, Math.PI * 2);
     ctx.globalAlpha = 0.25;
     ctx.fillStyle = down ? activeColor : "#f59e0b";
     ctx.fill();
@@ -117,10 +122,10 @@ export function SimLayer({ sim, time, showTravel, colors, tips, view, width, hei
     ctx.strokeStyle = down ? activeColor : "#f59e0b";
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(X(px), Y(py), 1.6, 0, Math.PI * 2);
+    ctx.arc(X(px, py), Y(px, py), 1.6, 0, Math.PI * 2);
     ctx.fillStyle = "#fff";
     ctx.fill();
-  }, [sim, time, showTravel, colors, tips, view, width, height]);
+  }, [sim, time, showTravel, colors, tips, view, width, height, surface]);
 
   return (
     <canvas

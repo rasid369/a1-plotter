@@ -10,7 +10,9 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import type { CameraPosition } from "@/lib/plotter/bed-alignment";
 import { simplifyPath } from "@/lib/plotter/geometry";
+import { appearOnSurface, penFromSurface, surfaceScale } from "@/lib/plotter/surface-height";
 import { textObjectPaths } from "@/lib/plotter/document";
 import { hitTest } from "@/lib/plotter/hit";
 import { isLineText, resizeTextObject } from "@/lib/plotter/text-box";
@@ -121,6 +123,8 @@ type Props = {
   fitSignal: number;
   paper: { outer: Rect; inner: Rect; color: string } | null;
   bedPhoto: { url: string; opacity: number } | null;
+  /** Object thickness and the camera that aligned the bed photo. */
+  surface?: { height: number; camera: CameraPosition } | null;
   paperFillOpacity: number;
   penColors: Record<string, string>;
   penTips: Record<string, number>;
@@ -155,6 +159,7 @@ export function CanvasEditor({
   fitSignal,
   paper,
   bedPhoto,
+  surface = null,
   paperFillOpacity,
   penColors,
   penTips,
@@ -307,15 +312,25 @@ export function CanvasEditor({
     return () => svg.removeEventListener("wheel", onWheel);
   }, [scheduleView]);
 
-  const toMm = (clientX: number, clientY: number): Point => {
+  const surfaceHeight = surface?.height ?? 0;
+  const surfaceCamera = surface?.camera;
+  const surfaceS = surfaceScale(surfaceCamera, surfaceHeight);
+
+  const toPlate = (clientX: number, clientY: number): Point => {
     const rect = svgRef.current!.getBoundingClientRect();
     const v = viewRef.current;
     return { x: (clientX - rect.left - v.tx) / v.k, y: (v.ty - (clientY - rect.top)) / v.k };
   };
 
+  const toMm = (clientX: number, clientY: number): Point =>
+    penFromSurface(toPlate(clientX, clientY), surfaceCamera, surfaceHeight);
+
   const toScreen = useCallback(
-    (p: Point): Point => ({ x: view.tx + p.x * view.k, y: view.ty - p.y * view.k }),
-    [view],
+    (p: Point): Point => {
+      const a = appearOnSurface(p, surfaceCamera, surfaceHeight);
+      return { x: view.tx + a.x * view.k, y: view.ty - a.y * view.k };
+    },
+    [view, surfaceCamera, surfaceHeight],
   );
 
   const outOfBounds = useMemo(
@@ -394,7 +409,8 @@ export function CanvasEditor({
     }
     if (pointers.current.size > 2) return;
 
-    const mm = toMm(e.clientX, e.clientY);
+    const plate = toPlate(e.clientX, e.clientY);
+    const mm = penFromSurface(plate, surfaceCamera, surfaceHeight);
     const panning = e.button === 1 || tool === "pan" || spaceRef.current;
     if (panning) {
       drag.current = { type: "pan", sx: e.clientX, sy: e.clientY, tx0: view.tx, ty0: view.ty };
@@ -404,7 +420,7 @@ export function CanvasEditor({
 
     if (customProbe && onCustomProbe) {
       const tol = 10 / view.k;
-      if (Math.hypot(mm.x - customProbe.x, mm.y - customProbe.y) <= tol) {
+      if (Math.hypot(plate.x - customProbe.x, plate.y - customProbe.y) <= tol) {
         drag.current = { type: "probe" };
         return;
       }
@@ -533,14 +549,17 @@ export function CanvasEditor({
       return;
     }
 
-    const mm = toMm(e.clientX, e.clientY);
+    const d = drag.current;
+    const plate = toPlate(e.clientX, e.clientY);
+    const probing = d?.type === "probe";
+    const mm = probing ? plate : penFromSurface(plate, surfaceCamera, surfaceHeight);
     if (cursorReadoutRef.current) {
-      cursorReadoutRef.current.textContent = `X ${mm.x.toFixed(1)}  Y ${mm.y.toFixed(1)} mm`;
+      const shown = probing ? plate : mm;
+      cursorReadoutRef.current.textContent = `X ${shown.x.toFixed(1)}  Y ${shown.y.toFixed(1)} mm`;
     }
     if (tool === "polyline" && polyPts.length > 0) {
       setPolyCursor(mm);
     }
-    const d = drag.current;
     if (!d) return;
 
     switch (d.type) {
@@ -929,17 +948,6 @@ export function CanvasEditor({
             );
           })()}
 
-          <g style={{ "--view-k": k } as CSSProperties}>
-            <ObjectsLayer
-              objects={objects}
-              dim={!!simulation}
-              penColors={penColors}
-              penTips={penTips}
-              realisticInk={realisticInk}
-              paperHex={paper?.color}
-            />
-          </g>
-
           {customProbe && (
             <g pointerEvents="none">
               <circle
@@ -972,24 +980,43 @@ export function CanvasEditor({
             </g>
           )}
 
-          {preview.guides?.x !== undefined && (
-            <line x1={preview.guides.x} y1={-5} x2={preview.guides.x} y2={bh + 5} stroke="#f472b6" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-          )}
-          {preview.guides?.y !== undefined && (
-            <line x1={-5} y1={preview.guides.y} x2={bw + 5} y2={preview.guides.y} stroke="#f472b6" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-          )}
+          <g
+            transform={
+              surfaceS === 1 || !surfaceCamera
+                ? undefined
+                : `translate(${surfaceCamera.x * (1 - surfaceS)} ${surfaceCamera.y * (1 - surfaceS)}) scale(${surfaceS})`
+            }
+          >
+            <g style={{ "--view-k": k * surfaceS } as CSSProperties}>
+              <ObjectsLayer
+                objects={objects}
+                dim={!!simulation}
+                penColors={penColors}
+                penTips={penTips}
+                realisticInk={realisticInk}
+                paperHex={paper?.color}
+              />
+            </g>
 
-          {preview.stroke && preview.stroke.length > 1 && (
-            <polyline
-              points={preview.stroke.map((p) => `${p.x},${p.y}`).join(" ")}
-              fill="none"
-              stroke="#5eead4"
-              strokeWidth={1.4}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          )}
+            {preview.guides?.x !== undefined && (
+              <line x1={preview.guides.x} y1={-5} x2={preview.guides.x} y2={bh + 5} stroke="#f472b6" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+            )}
+            {preview.guides?.y !== undefined && (
+              <line x1={-5} y1={preview.guides.y} x2={bw + 5} y2={preview.guides.y} stroke="#f472b6" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+            )}
+
+            {preview.stroke && preview.stroke.length > 1 && (
+              <polyline
+                points={preview.stroke.map((p) => `${p.x},${p.y}`).join(" ")}
+                fill="none"
+                stroke="#5eead4"
+                strokeWidth={1.4}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+          </g>
         </g>
 
         {/* Origin and axis labels (screen space so text stays upright). */}
@@ -1177,6 +1204,7 @@ export function CanvasEditor({
           view={view}
           width={size.w}
           height={size.h}
+          surface={surface}
         />
       )}
 

@@ -19,15 +19,40 @@ export function parseSurfaceHeight(v: unknown): number {
   return Math.round(Math.min(MAX_SURFACE_HEIGHT, Math.max(0, v)) * 10) / 10;
 }
 
+/** Scale that makes a plate point appear on a surface `height` mm above the plate. */
+export function surfaceScale(camera: CameraPosition | undefined, height: number): number {
+  if (!camera || !(height > 0) || !(camera.z > 0)) return 1;
+  return camera.z / (camera.z - Math.min(height, camera.z * 0.9));
+}
+
+/** Where a pen point appears on the object surface in the bed photo. */
+export function appearOnSurface(
+  p: Point,
+  camera: CameraPosition | undefined,
+  height: number,
+): Point {
+  const s = surfaceScale(camera, height);
+  if (s === 1 || !camera) return p;
+  return { x: camera.x + (p.x - camera.x) * s, y: camera.y + (p.y - camera.y) * s };
+}
+
+/** Pen coordinates of a point clicked on the apparent object surface. */
+export function penFromSurface(
+  p: Point,
+  camera: CameraPosition | undefined,
+  height: number,
+): Point {
+  const s = surfaceScale(camera, height);
+  if (s === 1 || !camera) return p;
+  return { x: camera.x + (p.x - camera.x) / s, y: camera.y + (p.y - camera.y) / s };
+}
+
 /** Image quad of the bed footprint raised `height` mm above the plate. */
 export function raiseBedQuad(quad: Quad, camera: CameraPosition | undefined, height: number): Quad {
   if (!camera || !(height > 0)) return quad;
   const h = homographyFromQuads(BED, quad);
   if (!h) return quad;
-  const s = camera.z / (camera.z - Math.min(height, camera.z * 0.9));
-  const out = BED.map((p) =>
-    applyHomography(h, { x: camera.x + (p.x - camera.x) * s, y: camera.y + (p.y - camera.y) * s }),
-  );
+  const out = BED.map((p) => applyHomography(h, appearOnSurface(p, camera, height)));
   return out.every((p) => p !== null) ? (out as Quad) : quad;
 }
 

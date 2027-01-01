@@ -26,6 +26,25 @@ describe("saving the bed photo overlay", () => {
     expect(parseProject(text).doc.bedPhoto).toEqual({ imageId: "bed1", opacity: 0.3 });
   });
 
+  it("keeps a valid alignment camera and drops a broken one", () => {
+    const text = serializeProject(
+      { ...base, bedPhoto: { imageId: "bed1", opacity: 0.3, camera: { x: 40, y: -80, z: 420 } } },
+      DEFAULT_MACHINE,
+    );
+    expect(parseProject(text).doc.bedPhoto).toEqual({
+      imageId: "bed1",
+      opacity: 0.3,
+      camera: { x: 40, y: -80, z: 420 },
+    });
+    const broken = JSON.stringify({
+      version: 1,
+      app: "a1-plotter",
+      doc: { name: "t", objects: [], bedPhoto: { imageId: "bed1", opacity: 0.3, camera: { x: 1, y: 2, z: 0 } } },
+      machine: DEFAULT_MACHINE,
+    });
+    expect(parseProject(broken).doc.bedPhoto).toEqual({ imageId: "bed1", opacity: 0.3 });
+  });
+
   it("drops a missing or invalid overlay and clamps opacity", () => {
     expect(parseProject(serializeProject(base, DEFAULT_MACHINE)).doc.bedPhoto).toBeUndefined();
     const wild = JSON.stringify({

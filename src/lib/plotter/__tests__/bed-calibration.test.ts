@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  calibrateBedPoint,
   calibrateBedQuad,
   expandBedQuad,
   loadBedCalibration,
@@ -30,6 +31,14 @@ describe("bed calibration", () => {
     const out = calibrateBedQuad(quad, { x: 2, y: 3, rotation: 0 });
     expect(out[0].x).toBeCloseTo(-2, 6);
     expect(out[0].y).toBeCloseTo(259, 6);
+  });
+
+  it("moves a bed point with the same calibration as the photo", () => {
+    const shifted = calibrateBedPoint({ x: 40, y: 50 }, { x: 2, y: 3, rotation: 0 });
+    expect(shifted).toEqual({ x: 42, y: 53 });
+    const turned = calibrateBedPoint({ x: 128, y: 128 }, { x: 0, y: 0, rotation: 2 });
+    expect(turned.x).toBeCloseTo(128, 6);
+    expect(turned.y).toBeCloseTo(128, 6);
   });
 
   it("turns the photo counter-clockwise around the centre", () => {

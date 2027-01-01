@@ -426,7 +426,7 @@ export function EditorShell() {
           paths={jobPaths}
           surfaceHeight={doc.surfaceHeight ?? 0}
           onClose={() => setPendingBedFile(null)}
-          onApply={(image, height) => {
+          onApply={(image, height, camera) => {
             const imageId = newId();
             storeBedPhoto(imageId, image);
             patchDoc({
@@ -434,6 +434,7 @@ export function EditorShell() {
               bedPhoto: {
                 imageId,
                 opacity: doc.bedPhoto?.opacity ?? DEFAULT_BED_PHOTO_OPACITY,
+                ...(camera ? { camera } : {}),
               },
             });
             setPendingBedFile(null);
@@ -533,6 +534,11 @@ export function EditorShell() {
               fitSignal={fitSignal}
               paper={paperGeometry}
               bedPhoto={bedPhotoOverlay}
+              surface={
+                doc.bedPhoto?.camera && (doc.surfaceHeight ?? 0) > 0
+                  ? { height: doc.surfaceHeight ?? 0, camera: doc.bedPhoto.camera }
+                  : null
+              }
               paperFillOpacity={paperFillOpacity}
               penColors={penColors}
               penTips={penTips}

@@ -78,6 +78,20 @@ export function expandBedQuad(quad: Quad, margin: number): Quad {
   ]);
 }
 
+/** Canvas position of a marker-frame bed point after the same correction as `calibrateBedQuad`. */
+export function calibrateBedPoint(p: Point, c: BedCalibration): Point {
+  if (!isCalibrated(c)) return p;
+  const a = (c.rotation * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const dx = p.x - CENTRE;
+  const dy = p.y - CENTRE;
+  return {
+    x: c.x + CENTRE + dx * cos - dy * sin,
+    y: c.y + CENTRE + dx * sin + dy * cos,
+  };
+}
+
 /** Image quad of the bed after applying a calibration to the detected quad. */
 export function calibrateBedQuad(quad: Quad, c: BedCalibration): Quad {
   if (!isCalibrated(c)) return quad;

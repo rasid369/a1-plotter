@@ -1353,8 +1353,8 @@ export const id: Record<string, string> = {
     "Sesi foto ini kedaluwarsa. Mulai lagi untuk mendapatkan kode QR baru.",
   "The photo could not be downloaded.": "Foto tidak bisa diunduh.",
   "Object thickness": "Ketebalan objek",
-  "Height of the surface you draw on, measured from the plate. Use it for thick objects such as a book or box. It only corrects the preview and does not change the G-code.":
-    "Tinggi permukaan yang akan digambari, diukur dari plate. Gunakan untuk objek tebal seperti buku atau kotak. Hanya mengoreksi pratinjau dan tidak mengubah G-code.",
+  "Height of the surface you draw on, measured from the plate. Use it for thick objects such as a book or box. The bed photo stays on the plate. The drawing preview and AR overlay follow this surface. G-code does not change.":
+    "Tinggi permukaan yang akan digambari, diukur dari plate. Gunakan untuk objek tebal seperti buku atau kotak. Foto bed tetap di plate. Pratinjau gambar dan overlay AR mengikuti permukaan ini. G-code tidak berubah.",
   "Adjust object thickness": "Atur ketebalan objek",
   "Measure from 2 photos": "Ukur dari 2 foto",
   "Thickness correction is not available for this photo.": "Koreksi ketebalan tidak tersedia untuk foto ini.",
