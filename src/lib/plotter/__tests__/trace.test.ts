@@ -118,6 +118,8 @@ describe("6 upgraded vectorization modes", () => {
     "centerline",
     "contour",
     "hatch",
+    "topographic",
+    "flow-field",
   ];
 
   it.each(modes)("mode %s produces valid finite paths", (mode) => {

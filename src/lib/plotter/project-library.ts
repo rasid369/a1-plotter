@@ -1,9 +1,9 @@
 import { tr } from "@/lib/i18n";
-import { parseHexRgb } from "./color-separation";
 import { newId } from "./document";
 import { importEmbeddedFonts } from "./fonts";
 import { paperColor, paperRect, paperSize } from "./paper";
 import { getPens, penOf, tipOf } from "./pens";
+import { EDITOR_BED_HEX, canvasPreviewStroke } from "./preview-stroke";
 import { parseProject, serializeProject, serializeProjectWithFonts } from "./project";
 import { placeObject } from "./transform";
 import type { PlotDocument, PlotterMachineSettings } from "./types";
@@ -71,11 +71,6 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
-function hexLum(hex: string): number {
-  const [r, g, b] = parseHexRgb(hex);
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-}
-
 function paperShortLabel(doc: PlotDocument): string | undefined {
   if (!doc.paper) return undefined;
   if (doc.paper.preset !== "custom") return doc.paper.preset.toUpperCase();
@@ -122,15 +117,12 @@ export function makeThumbnail(
 
   const sheet = doc.paper ? paperRect(doc.paper, machine) : null;
   const sheetHex = doc.paper ? paperColor(doc.paper) : null;
-  const lightSheet = sheetHex ? hexLum(sheetHex) > 0.55 : false;
+  const surfaceHex = sheetHex ?? EDITOR_BED_HEX;
 
   const groups = new Map<string, { stroke: string; width: number; cut: boolean; d: string }>();
   for (const { obj, pen, paths } of placedItems) {
     const isCut = obj.role === "cut";
-    let stroke = isCut ? "#f97316" : pen.color;
-    if (!isCut && lightSheet && hexLum(stroke) > 0.78) {
-      stroke = "#1e293b";
-    }
+    const stroke = isCut ? "#f97316" : canvasPreviewStroke(pen.color, surfaceHex);
     const sw = Math.max(0.75, Math.min(2.6, tipOf(pen) * 1.4));
     const key = `${stroke}|${sw.toFixed(2)}|${isCut ? "c" : "d"}`;
     let bucket = groups.get(key);

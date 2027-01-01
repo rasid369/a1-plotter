@@ -5,6 +5,7 @@ import {
   createGeneratorObject,
   createImportObject,
   createNewProjectDocument,
+  stateAfterClosingActiveProject,
 } from "@/lib/plotter/document";
 import { DEFAULT_MACHINE } from "@/lib/plotter/machine-defaults";
 import { parseProject, serializeProject } from "@/lib/plotter/project";
@@ -104,6 +105,71 @@ describe("createNewProjectDocument", () => {
     });
   });
 });
+
+describe("stateAfterClosingActiveProject", () => {
+  it("keeps Machine tab settings and document Machine fields, like New Project", () => {
+    const current: PlotDocument = {
+      name: "Active poster",
+      objects: [
+        {
+          id: "obj-1",
+          name: "Box",
+          source: { type: "shape", shape: "rect", count: 4 },
+          rawPaths: [
+            [
+              { x: 0, y: 0 },
+              { x: 20, y: 0 },
+            ],
+          ],
+          transform: {
+            x: 40,
+            y: 40,
+            scaleX: 100,
+            scaleY: 100,
+            rotationDeg: 0,
+            flipX: false,
+            flipY: false,
+          },
+          visible: true,
+          locked: false,
+        },
+      ],
+      paper: {
+        preset: "a5",
+        landscape: false,
+        width: 148,
+        height: 210,
+        margin: 8,
+        offsetX: 0,
+        offsetY: 0,
+        color: "#f4efe4",
+      },
+      pens: [{ id: "pen-1", name: "Pen 1", color: "#d6e0e5" }],
+    };
+    const machine = {
+      ...DEFAULT_MACHINE,
+      penDownZ: -1.4,
+      nozzleDistance: 28,
+      nozzleOffsetX: -3,
+      drawSpeed: 42,
+    };
+
+    const next = stateAfterClosingActiveProject(
+      current,
+      machine,
+      "Untitled project",
+    );
+
+    expect(next.doc.objects).toEqual([]);
+    expect(next.doc.paper).toEqual(current.paper);
+    expect(next.doc.pens).toEqual(current.pens);
+    expect(next.machine).toBe(machine);
+    expect(next.machine.penDownZ).toBe(-1.4);
+    expect(next.machine.drawSpeed).toBe(42);
+    expect(next.machine).not.toEqual(DEFAULT_MACHINE);
+  });
+});
+
 
 describe("parametric generator objects", () => {
   const samplePaths = [

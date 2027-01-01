@@ -1205,6 +1205,7 @@ export function CanvasEditor({
           width={size.w}
           height={size.h}
           surface={surface}
+          paperHex={paper?.color}
         />
       )}
 

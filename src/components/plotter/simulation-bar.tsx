@@ -14,13 +14,14 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
-import { formatDuration } from "@/lib/plotter/simulate";
+import { formatDuration, simulationClock } from "@/lib/plotter/simulate";
 import { cn } from "@/lib/utils";
 
 type Props = {
   playing: boolean;
   time: number;
   total: number;
+  clockSeconds?: number;
   speed: number;
   showTravel: boolean;
   /** 0-based active drawable path index. */
@@ -48,6 +49,7 @@ export function SimulationBar({
   playing,
   time,
   total,
+  clockSeconds = 0,
   speed,
   showTravel,
   currentPathIndex,
@@ -74,6 +76,7 @@ export function SimulationBar({
 
   const clampedIndex = Math.max(0, Math.min(Math.max(0, pathCount - 1), currentPathIndex));
   const humanPath = pathCount > 0 ? clampedIndex + 1 : 0;
+  const clock = simulationClock(time, total, clockSeconds);
 
   const updateAlign = useCallback(() => {
     const pop = popRef.current;
@@ -191,7 +194,7 @@ export function SimulationBar({
         }}
       />
       <span className="font-mono text-xs tabular-nums text-[var(--editor-muted)]">
-        {formatDuration(time)} / {formatDuration(total)}
+        {formatDuration(clock.elapsed)} / {formatDuration(clock.total)}
       </span>
       {pathCount > 0 && (
         <span className="hidden font-mono text-xs tabular-nums text-[var(--editor-muted)] md:inline">

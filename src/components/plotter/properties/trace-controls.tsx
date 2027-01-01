@@ -29,7 +29,7 @@ import {
 } from "../inspector-card";
 
 const MODE_OPTIONS: Array<{ value: TraceMode; label: string }> = [
-  { value: "illustration", label: "Illustration / Anime" },
+  { value: "illustration", label: "Illustration" },
   { value: "edges", label: "Clean edges" },
   { value: "hybrid", label: "Hybrid" },
   { value: "centerline", label: "Centerline" },
@@ -38,6 +38,8 @@ const MODE_OPTIONS: Array<{ value: TraceMode; label: string }> = [
   { value: "spiral", label: "Spiral portrait" },
   { value: "squiggle", label: "Squiggle" },
   { value: "stipple-tsp", label: "Stipple TSP" },
+  { value: "topographic", label: "Topographic contours" },
+  { value: "flow-field", label: "Flow field" },
   { value: "cmyk", label: "CMYK color" },
   { value: "color-match", label: "Pen color match" },
 ];
@@ -108,7 +110,10 @@ export function TraceControls({
   const mode = settings.mode;
   const isColorMode = mode === "cmyk" || mode === "color-match";
   const isArtisticMode =
-    mode === "spiral" || mode === "squiggle" || mode === "stipple-tsp";
+    mode === "spiral" ||
+    mode === "squiggle" ||
+    mode === "stipple-tsp" ||
+    mode === "flow-field";
   const usesInk =
     mode === "illustration" ||
     mode === "hybrid" ||
@@ -145,12 +150,20 @@ export function TraceControls({
                   ? t(
                       "Draws wavy parallel scanlines (SquiggleCam style) whose wave height and frequency grow in darker regions.",
                     )
-                  : mode === "stipple-tsp"
+                : mode === "stipple-tsp"
+                  ? t(
+                      "Places Voronoi-relaxed stipple dots weighted by darkness and links them into a single continuous TSP line with near-zero pen lifts.",
+                    )
+                  : mode === "topographic"
                     ? t(
-                        "Places Voronoi-relaxed stipple dots weighted by darkness and links them into a single continuous TSP line with near-zero pen lifts.",
+                        "Traces several brightness levels as nested closed contours, like topographic lines on a map.",
                       )
-                    : mode === "cmyk"
+                    : mode === "flow-field"
                       ? t(
+                          "Draws streamlines that follow image edges. Darker regions get longer, denser strokes.",
+                        )
+                      : mode === "cmyk"
+                        ? t(
                           "Separates color photos into Cyan (15°), Magenta (75°), Yellow (0°), and Black (45°) layers. Click Split into pen layers to plot in full color.",
                         )
                       : mode === "color-match"
@@ -398,6 +411,21 @@ export function TraceControls({
               </>
             )}
 
+            {mode === "topographic" && (
+              <>
+                {range("topoLevels", "tr-topo-n", t("Contour levels"), 3, 16, 1, "", 6)}
+                {range("smooth", "tr-topo-sm", t("Smooth curves"), 0, 4, 1, "", 2)}
+                {range("minLength", "tr-topo-ml", t("Remove short lines"), 0, 40, 1, " px", 8)}
+              </>
+            )}
+
+            {mode === "flow-field" && (
+              <>
+                {range("flowSpacing", "tr-flow-sp", t("Line spacing"), 2.5, 16, 0.5, " px", 5)}
+                {range("highlightClip", "tr-flow-hc", t("Highlight cutoff"), 55, 100, 1, "%", 92)}
+              </>
+            )}
+
             {isColorMode && (
               <>
                 {range("colorSpacing", "tr-col-sp", t("Line spacing"), 2, 16, 0.5, " px", 4.5)}
@@ -482,12 +510,14 @@ export function TraceControls({
                     {mode !== "edges" &&
                       mode !== "centerline" &&
                       mode !== "contour" &&
+                      mode !== "topographic" &&
                       range("smooth", "tr-sm-adv", t("Smooth curves"), 0, 4, 1, "", 1)}
                     {range("cornerAngle", "tr-ca", t("Corner preservation"), 60, 165, 5, "°", 125)}
                     {range("simplify", "tr-sp", t("Simplification"), 0.1, 4, 0.05, " px", 0.45)}
                     {mode !== "edges" &&
                       mode !== "centerline" &&
                       mode !== "contour" &&
+                      mode !== "topographic" &&
                       range("minLength", "tr-ml-adv", t("Remove short lines"), 0, 60, 1, " px", 4)}
                   </>
                 )}

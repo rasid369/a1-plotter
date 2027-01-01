@@ -21,7 +21,7 @@
 
 # production
 /build
-
+/qa-playwright
 # misc
 .DS_Store
 *.pem
@@ -48,3 +48,4 @@ AGENTS.md
 /relay/data
 /hardware
 /bed-sample
+

@@ -39,7 +39,7 @@ export type TracePreset = {
 export const TRACE_PRESETS: TracePreset[] = [
   {
     id: "illustration",
-    label: "Illustration / Anime",
+    label: "Illustration",
     hint: "Crisp outlines, dark solid fills, and optional midtone shading for anime, manga, and cel-shaded art.",
     settings: {
       mode: "illustration",
@@ -197,6 +197,33 @@ export const TRACE_PRESETS: TracePreset[] = [
       stippleCount: 1000,
       relaxSteps: 5,
       tspConnect: true,
+    },
+  },
+  {
+    id: "topographic",
+    label: "Topographic contours",
+    hint: "Multi-level brightness iso-contours, like topographic map lines over the photo.",
+    settings: {
+      mode: "topographic",
+      blur: 0.9,
+      sharpen: 0.15,
+      contrast: 112,
+      smooth: 2,
+      simplify: 0.5,
+      minLength: 8,
+      topoLevels: 6,
+    },
+  },
+  {
+    id: "flow-field",
+    label: "Flow field",
+    hint: "Streamlines follow image edges; darker areas grow longer, denser strokes.",
+    settings: {
+      mode: "flow-field",
+      blur: 0.8,
+      contrast: 118,
+      highlightClip: 92,
+      flowSpacing: 5,
     },
   },
   {

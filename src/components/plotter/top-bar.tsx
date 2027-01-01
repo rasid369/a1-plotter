@@ -18,7 +18,7 @@ import {
 import { LOCALES, setLang, useLang, useT } from "@/lib/i18n";
 import { GITHUB_URL } from "@/lib/links";
 import { cn } from "@/lib/utils";
-import { GithubIcon } from "./brand-icons";
+import { GithubIcon, KofiIcon } from "./brand-icons";
 
 type Props = {
   name: string;
@@ -165,6 +165,16 @@ export function TopBar({
           className="hidden h-8 shrink-0 items-center justify-center rounded-lg px-2 text-[var(--editor-muted)] transition-colors hover:bg-[var(--editor-panel-2)] hover:text-[var(--editor-text)] sm:inline-flex"
         >
           <GithubIcon className="size-4" />
+        </a>
+        <a
+          href="https://ko-fi.com/r45id"
+          target="_blank"
+          rel="noopener noreferrer"
+          title={t("Support on Ko-fi")}
+          aria-label={t("Support on Ko-fi")}
+          className="hidden h-8 shrink-0 items-center justify-center rounded-lg px-2 text-[var(--editor-muted)] transition-colors hover:bg-[var(--editor-panel-2)] hover:text-[#FF5E5B] sm:inline-flex"
+        >
+          <KofiIcon className="size-4" />
         </a>
         <Btn label={t("Project library")} onClick={onOpenLibrary}>
           <Library className="size-4" />

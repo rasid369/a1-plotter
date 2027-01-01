@@ -42,7 +42,7 @@ import type {
   TextSource,
   TraceSettings,
 } from "@/lib/plotter/types";
-import { GithubIcon, MakerWorldIcon } from "./brand-icons";
+import { GithubIcon, KofiIcon, MakerWorldIcon } from "./brand-icons";
 import {
   InspectorCard,
   InspectorGroup,
@@ -222,6 +222,28 @@ export function PropertiesPanel({
             </span>
             <Star
               className="size-3.5 shrink-0 text-amber-400"
+              aria-hidden="true"
+            />
+          </a>
+          <a
+            href="https://ko-fi.com/r45id"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2.5 rounded-lg border border-white/[0.08] bg-[#0a0f13]/75 px-2.5 py-2 transition-colors duration-150 hover:border-[#FF5E5B]/50 hover:bg-[#FF5E5B]/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5E5B]/60"
+          >
+            <span className="grid size-6 shrink-0 place-items-center rounded-md bg-white/[0.08] text-[var(--editor-text)]">
+              <KofiIcon className="size-3.5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold text-[var(--editor-text)]">
+                {t("Support on Ko-fi")}
+              </span>
+              <span className="block text-[11px] leading-snug text-[var(--editor-muted)]">
+                {t("Support A1 Plotter Studio")}
+              </span>
+            </span>
+            <Heart
+              className="size-3.5 shrink-0 text-[#FF5E5B]"
               aria-hidden="true"
             />
           </a>

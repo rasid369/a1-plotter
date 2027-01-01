@@ -96,3 +96,86 @@ describe("Iconic photo-to-vector modes (Spiral, Squiggle, Voronoi Stipple + TSP)
     expect(len).toBeCloseTo(30, 3);
   });
 });
+
+function isClosedLoop(path: { x: number; y: number }[]): boolean {
+  if (path.length < 4) return false;
+  const a = path[0];
+  const b = path[path.length - 1];
+  return Math.hypot(a.x - b.x, a.y - b.y) < 0.2;
+}
+
+function makeEdgedSquare(w: number, h: number): GrayImage {
+  const data = new Uint8Array(w * h);
+  data.fill(250);
+  for (let y = 16; y < h - 16; y++) {
+    for (let x = 16; x < w - 16; x++) {
+      data[y * w + x] = 30;
+    }
+  }
+  return { width: w, height: h, data };
+}
+
+describe("Topographic contours and flow field image trace", () => {
+  const gradient = makePortraitGradient(72, 72);
+
+  it("Topographic mode extracts closed brightness iso-contours and more levels add paths", () => {
+    const few = tracePathsCore(gradient, {
+      ...DEFAULT_TRACE_SETTINGS,
+      mode: "topographic",
+      topoLevels: 4,
+      blur: 0.8,
+      minLength: 8,
+    });
+    const many = tracePathsCore(gradient, {
+      ...DEFAULT_TRACE_SETTINGS,
+      mode: "topographic",
+      topoLevels: 10,
+      blur: 0.8,
+      minLength: 8,
+    });
+    expect(few.length).toBeGreaterThanOrEqual(3);
+    expect(many.length).toBeGreaterThan(few.length);
+    expect(few.filter(isClosedLoop).length).toBeGreaterThanOrEqual(3);
+    for (const path of many) {
+      expect(path.length).toBeGreaterThanOrEqual(2);
+      for (const pt of path) {
+        expect(Number.isFinite(pt.x)).toBe(true);
+        expect(Number.isFinite(pt.y)).toBe(true);
+      }
+    }
+  });
+
+  it("Flow field traces streamlines along image edges and leaves blank highlights empty", () => {
+    const edged = makeEdgedSquare(64, 64);
+    const paths = tracePathsCore(edged, {
+      ...DEFAULT_TRACE_SETTINGS,
+      mode: "flow-field",
+      flowSpacing: 4,
+      highlightClip: 92,
+      blur: 0.4,
+    });
+    expect(paths.length).toBeGreaterThanOrEqual(6);
+    for (const path of paths) {
+      expect(path.length).toBeGreaterThanOrEqual(2);
+      for (const pt of path) {
+        expect(Number.isFinite(pt.x)).toBe(true);
+        expect(Number.isFinite(pt.y)).toBe(true);
+      }
+    }
+
+    const blank = makeCanvasWhite(48, 48);
+    const empty = tracePathsCore(blank, {
+      ...DEFAULT_TRACE_SETTINGS,
+      mode: "flow-field",
+      flowSpacing: 4,
+      highlightClip: 90,
+    });
+    expect(empty.length).toBe(0);
+  });
+});
+
+function makeCanvasWhite(w: number, h: number): GrayImage {
+  const data = new Uint8Array(w * h);
+  data.fill(255);
+  return { width: w, height: h, data };
+}

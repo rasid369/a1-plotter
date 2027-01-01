@@ -168,10 +168,180 @@ export function traceSquiggleLines(
   if (!scanlines.length) return [];
   if (!connect) return scanlines;
 
-  // Join adjacent scanlines into one continuous zigzag path
   const joined: Point[] = [];
   for (const line of scanlines) {
     for (const p of line) joined.push(p);
   }
   return joined.length >= 2 ? [joined] : [];
+}
+
+function boxBlurField(src: Float32Array, w: number, h: number, radius: number): Float32Array {
+  if (radius <= 0) return Float32Array.from(src);
+  const tmp = new Float32Array(src.length);
+  const out = new Float32Array(src.length);
+  const span = radius * 2 + 1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    let acc = 0;
+    for (let x = 0; x < Math.min(w, radius + 1); x++) acc += src[row + x];
+    for (let x = 0; x < w; x++) {
+      const add = x + radius < w ? src[row + x + radius] : src[row + w - 1];
+      const rem = x - radius - 1 >= 0 ? src[row + x - radius - 1] : src[row];
+      if (x > 0) acc += add - rem;
+      tmp[row + x] = acc / span;
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let acc = 0;
+    for (let y = 0; y < Math.min(h, radius + 1); y++) acc += tmp[y * w + x];
+    for (let y = 0; y < h; y++) {
+      const add = y + radius < h ? tmp[(y + radius) * w + x] : tmp[(h - 1) * w + x];
+      const rem = y - radius - 1 >= 0 ? tmp[(y - radius - 1) * w + x] : tmp[x];
+      if (y > 0) acc += add - rem;
+      out[y * w + x] = acc / span;
+    }
+  }
+  return out;
+}
+
+
+export function traceFlowField(
+  gray: Float32Array,
+  w: number,
+  h: number,
+  spacingPx: number,
+  s: TraceSettings,
+): Polyline[] {
+  if (w < 8 || h < 8) return [];
+  const invert = Boolean(s.invert);
+  const clipLum = (Math.max(50, Math.min(100, s.highlightClip ?? 92)) / 100) * 255;
+  const lum = new Float32Array(w * h);
+  for (let i = 0; i < lum.length; i++) lum[i] = invert ? 255 - gray[i] : gray[i];
+
+  const gx = new Float32Array(w * h);
+  const gy = new Float32Array(w * h);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const tl = lum[i - w - 1];
+      const tc = lum[i - w];
+      const tr = lum[i - w + 1];
+      const ml = lum[i - 1];
+      const mr = lum[i + 1];
+      const bl = lum[i + w - 1];
+      const bc = lum[i + w];
+      const br = lum[i + w + 1];
+      gx[i] = -tl + tr - 2 * ml + 2 * mr - bl + br;
+      gy[i] = -tl - 2 * tc - tr + bl + 2 * bc + br;
+    }
+  }
+
+  const jxxSrc = new Float32Array(w * h);
+  const jyySrc = new Float32Array(w * h);
+  const jxySrc = new Float32Array(w * h);
+  for (let i = 0; i < lum.length; i++) {
+    jxxSrc[i] = gx[i] * gx[i];
+    jyySrc[i] = gy[i] * gy[i];
+    jxySrc[i] = gx[i] * gy[i];
+  }
+  const jxx = boxBlurField(jxxSrc, w, h, 3);
+  const jyy = boxBlurField(jyySrc, w, h, 3);
+  const jxy = boxBlurField(jxySrc, w, h, 3);
+
+  const vx = new Float32Array(w * h);
+  const vy = new Float32Array(w * h);
+  for (let i = 0; i < lum.length; i++) {
+    const theta = 0.5 * Math.atan2(2 * jxy[i], jxx[i] - jyy[i]) + Math.PI / 2;
+    vx[i] = Math.cos(theta);
+    vy[i] = Math.sin(theta);
+  }
+
+  const sp = Math.max(2.2, spacingPx);
+  const cell = Math.max(2, sp);
+  const cols = Math.max(1, Math.ceil(w / cell));
+  const rows = Math.max(1, Math.ceil(h / cell));
+  const occupied = new Int16Array(cols * rows);
+
+  const cellIndex = (x: number, y: number) => {
+    const cx = Math.max(0, Math.min(cols - 1, Math.floor(x / cell)));
+    const cy = Math.max(0, Math.min(rows - 1, Math.floor(y / cell)));
+    return cy * cols + cx;
+  };
+  const blockedByOther = (x: number, y: number, lineId: number) => {
+    const v = occupied[cellIndex(x, y)];
+    return v !== 0 && v !== lineId;
+  };
+  const markOccupied = (x: number, y: number, lineId: number) => {
+    occupied[cellIndex(x, y)] = lineId;
+  };
+
+  const seeds: Array<{ dark: number; x: number; y: number }> = [];
+  const seedStep = Math.max(1.6, sp * 0.72);
+  for (let y = seedStep * 0.5; y < h - 1; y += seedStep) {
+    for (let x = seedStep * 0.5; x < w - 1; x += seedStep) {
+      const dark = sampleDarkness(lum, w, h, x, y, clipLum, false);
+      if (dark > 0.07) seeds.push({ dark, x, y });
+    }
+  }
+  seeds.sort((a, b) => b.dark - a.dark);
+
+  const step = Math.max(0.55, Math.min(1.1, sp * 0.18));
+  const out: Polyline[] = [];
+
+  const sampleVec = (x: number, y: number) => {
+    const ix = Math.max(0, Math.min(w - 1, Math.round(x)));
+    const iy = Math.max(0, Math.min(h - 1, Math.round(y)));
+    const i = iy * w + ix;
+    return { x: vx[i], y: vy[i] };
+  };
+
+  let lineId = 1;
+  for (const seed of seeds) {
+    if (blockedByOther(seed.x, seed.y, lineId)) continue;
+    const maxSteps = Math.round(22 + 88 * seed.dark);
+    const streamline: Point[] = [{ x: seed.x, y: seed.y }];
+    markOccupied(seed.x, seed.y, lineId);
+
+    for (const dir of [1, -1] as const) {
+      let x = seed.x;
+      let y = seed.y;
+      let lastDx = 0;
+      let lastDy = 0;
+      const pts: Point[] = [];
+      for (let k = 0; k < maxSteps; k++) {
+        const vec = sampleVec(x, y);
+        let dx = vec.x * dir;
+        let dy = vec.y * dir;
+        if (lastDx !== 0 || lastDy !== 0) {
+          if (dx * lastDx + dy * lastDy < 0) {
+            dx = -dx;
+            dy = -dy;
+          }
+        }
+        lastDx = dx;
+        lastDy = dy;
+        x += dx * step;
+        y += dy * step;
+        if (x < 1 || y < 1 || x >= w - 2 || y >= h - 2) break;
+        if (sampleDarkness(lum, w, h, x, y, clipLum, false) <= 0.02) break;
+        if (blockedByOther(x, y, lineId)) break;
+        markOccupied(x, y, lineId);
+        pts.push({ x, y });
+      }
+      if (dir === -1) {
+        for (let i = pts.length - 1; i >= 0; i--) streamline.unshift(pts[i]);
+      } else {
+        streamline.push(...pts);
+      }
+    }
+
+    if (streamline.length >= 3) {
+      const simplified = simplifyPath(streamline, Math.max(0.12, sp * 0.03));
+      if (simplified.length >= 2) out.push(simplified);
+    }
+    lineId++;
+    if (lineId > 32000) break;
+  }
+
+  return out;
 }

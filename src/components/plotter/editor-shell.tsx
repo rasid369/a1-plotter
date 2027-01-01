@@ -574,6 +574,7 @@ export function EditorShell() {
               playing={simulation.playing}
               time={Math.min(simulation.time, simulation.sim.total)}
               total={simulation.sim.total}
+              clockSeconds={simulation.estimateSeconds}
               speed={simulation.speed}
               showTravel={simulation.showTravel}
               currentPathIndex={simulation.currentPathIndex}

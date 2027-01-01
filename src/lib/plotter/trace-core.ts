@@ -5,7 +5,7 @@ import {
   type TracePalettePen,
 } from "./color-separation";
 import { simplifyPath } from "./geometry";
-import { traceSpiralPortrait, traceSquiggleLines } from "./trace-artistic";
+import { traceFlowField, traceSpiralPortrait, traceSquiggleLines } from "./trace-artistic";
 import { traceStippleTsp } from "./trace-stipple-tsp";
 import type { Point, Polyline, TraceSettings } from "./types";
 
@@ -74,6 +74,8 @@ export const DEFAULT_TRACE_SETTINGS: TraceSettings = {
   colorSpacing: 4.5,
   colorThreshold: 0.14,
   colorGcr: 0.75,
+  topoLevels: 6,
+  flowSpacing: 5,
 };
 
 /** Traced output is scaled so the longest image side is this many mm. */
@@ -576,6 +578,48 @@ function traceContours(
   return contoursFromField(field, w, h)
     .map((loop) => finishPath(loop, s))
     .filter((loop) => loop.length >= 3 && polyLength(loop) >= s.minLength);
+}
+
+
+function traceTopographic(
+  gray: Float32Array,
+  w: number,
+  h: number,
+  s: TraceSettings,
+): Polyline[] {
+  const n = w * h;
+  const invert = Boolean(s.invert);
+  let lo = 255;
+  let hi = 0;
+  const lum = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const v = invert ? 255 - gray[i] : gray[i];
+    lum[i] = v;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  if (hi - lo < 10) return [];
+
+  const levels = Math.max(3, Math.min(16, Math.round(s.topoLevels ?? 6)));
+  const field = new Float32Array(n);
+  const out: Polyline[] = [];
+  const minCover = Math.max(8, Math.round(n * 0.004));
+
+  for (let li = 1; li <= levels; li++) {
+    const iso = lo + ((hi - lo) * li) / (levels + 1);
+    let inside = 0;
+    for (let i = 0; i < n; i++) {
+      const f = iso - lum[i];
+      field[i] = f;
+      if (f > 0) inside++;
+    }
+    if (inside < minCover || n - inside < minCover) continue;
+    const loops = contoursFromField(field, w, h)
+      .map((loop) => finishPath(loop, s))
+      .filter((loop) => loop.length >= 3 && polyLength(loop) >= s.minLength);
+    out.push(...loops);
+  }
+  return out;
 }
 
 /* ---------- distance transform ---------- */
@@ -1691,6 +1735,17 @@ export function traceLayeredCore(
       const paths = traceStippleTsp(gray, w, h, s);
       if (paths.length) {
         layers = [{ key: "outlines", label: "Stipple TSP", defaultColor: "#111111", paths }];
+      }
+    } else if (s.mode === "topographic") {
+      const paths = traceTopographic(gray, w, h, s);
+      if (paths.length) {
+        layers = [{ key: "outlines", label: "Topographic contours", defaultColor: "#111111", paths }];
+      }
+    } else if (s.mode === "flow-field") {
+      const sp = resolveSpacingPx(s.flowSpacing ?? 5, w, h);
+      const paths = traceFlowField(gray, w, h, sp, s);
+      if (paths.length) {
+        layers = [{ key: "outlines", label: "Flow field", defaultColor: "#111111", paths }];
       }
     } else if (s.mode === "illustration") {
       layers = traceIllustrationLayers(gray, w, h, s);

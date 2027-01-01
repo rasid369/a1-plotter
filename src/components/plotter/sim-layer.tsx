@@ -3,6 +3,10 @@
 import { useEffect, useRef } from "react";
 import type { CameraPosition } from "@/lib/plotter/bed-alignment";
 import { segmentAt, type Simulation } from "@/lib/plotter/simulate";
+import {
+  EDITOR_BED_HEX,
+  canvasPreviewStroke,
+} from "@/lib/plotter/preview-stroke";
 import { appearOnSurface, surfaceScale } from "@/lib/plotter/surface-height";
 
 const FALLBACK_COLOR = "#2dd4bf";
@@ -19,9 +23,21 @@ type Props = {
   width: number;
   height: number;
   surface?: { height: number; camera: CameraPosition } | null;
+  paperHex?: string;
 };
 
-export function SimLayer({ sim, time, showTravel, colors, tips, view, width, height, surface = null }: Props) {
+export function SimLayer({
+  sim,
+  time,
+  showTravel,
+  colors,
+  tips,
+  view,
+  width,
+  height,
+  surface = null,
+  paperHex,
+}: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -67,7 +83,9 @@ export function SimLayer({ sim, time, showTravel, colors, tips, view, width, hei
       ctx.setLineDash([]);
     }
 
-    const colorOf = (i: number) => colors[sim.pen[i]] ?? colors[0] ?? FALLBACK_COLOR;
+    const surfaceHex = paperHex ?? EDITOR_BED_HEX;
+    const colorOf = (i: number) =>
+      canvasPreviewStroke(colors[sim.pen[i]] ?? colors[0] ?? FALLBACK_COLOR, surfaceHex);
     const widthOf = (i: number) =>
       Math.max(1.2, (tips?.[sim.pen[i]] ?? 0.4) * k * surfaceScale(surface?.camera, surface?.height ?? 0));
     let runKey = "";
@@ -125,7 +143,7 @@ export function SimLayer({ sim, time, showTravel, colors, tips, view, width, hei
     ctx.arc(X(px, py), Y(px, py), 1.6, 0, Math.PI * 2);
     ctx.fillStyle = "#fff";
     ctx.fill();
-  }, [sim, time, showTravel, colors, tips, view, width, height, surface]);
+  }, [sim, time, showTravel, colors, tips, view, width, height, surface, paperHex]);
 
   return (
     <canvas

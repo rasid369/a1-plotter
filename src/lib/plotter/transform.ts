@@ -127,12 +127,22 @@ export function fitScalePercent(
   paths: Polyline[],
   machine: PlotterMachineSettings,
   padding = 2,
+  unreachable: { top: number; bottom: number; left: number; right: number } = {
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+  },
 ): number {
   const b = boundsOf(paths);
   const { width, height } = boundsSize(b);
   if (width <= 0 && height <= 0) return 100;
-  const usableW = machine.bedWidth - machine.margin * 2 - padding * 2;
-  const usableH = machine.bedHeight - machine.margin * 2 - padding * 2;
+  const left = Math.max(machine.margin, unreachable.left) + padding;
+  const right = Math.max(machine.margin, unreachable.right) + padding;
+  const bottom = Math.max(machine.margin, unreachable.bottom) + padding;
+  const top = Math.max(machine.margin, unreachable.top) + padding;
+  const usableW = machine.bedWidth - left - right;
+  const usableH = machine.bedHeight - bottom - top;
   const s = Math.min(
     width > 0 ? usableW / width : Infinity,
     height > 0 ? usableH / height : Infinity,

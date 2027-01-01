@@ -8,8 +8,11 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
-import { createNewProjectDocument, EMPTY_DOCUMENT } from "@/lib/plotter/document";
-import { DEFAULT_MACHINE } from "@/lib/plotter/machine-defaults";
+import {
+  createNewProjectDocument,
+  EMPTY_DOCUMENT,
+  stateAfterClosingActiveProject,
+} from "@/lib/plotter/document";
 import {
   deleteProjectRecord,
   loadProjectRecord,
@@ -143,13 +146,19 @@ export function useProjects({
       await deleteProjectRecord(id);
       if (id === currentProjectId) {
         const id2 = newProjectId();
-        load({ ...EMPTY_DOCUMENT, name: t("Untitled project") });
-        setMachine(DEFAULT_MACHINE);
+        const { doc: currentDoc, machine: currentMachine } = latest.current;
+        const next = stateAfterClosingActiveProject(
+          currentDoc,
+          currentMachine,
+          t("Untitled project"),
+        );
+        load(next.doc);
+        setMachine(next.machine);
         setCurrentProjectId(id2);
         localStorage.setItem(CURRENT_PROJECT_KEY, id2);
       }
     },
-    [currentProjectId, load, setMachine, t],
+    [currentProjectId, latest, load, setMachine, t],
   );
 
   /**

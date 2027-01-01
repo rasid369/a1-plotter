@@ -135,6 +135,8 @@ export type TraceMode =
   | "spiral"
   | "squiggle"
   | "stipple-tsp"
+  | "topographic"
+  | "flow-field"
   | "cmyk"
   | "color-match";
 
@@ -209,6 +211,8 @@ export type TraceSettings = {
   colorThreshold?: number;
   /** CMYK: under-color removal / black key strength (0 to 1). */
   colorGcr?: number;
+  topoLevels?: number;
+  flowSpacing?: number;
 };
 
 /** Default backdrop opacity. The old fixed 0.3 made the photo hard to see. */

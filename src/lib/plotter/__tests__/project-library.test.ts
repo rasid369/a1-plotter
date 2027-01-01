@@ -44,4 +44,20 @@ describe("Project Library Visual Thumbnails", () => {
     const svg = decodeURIComponent(url.slice("data:image/svg+xml;charset=utf-8,".length));
     expect(svg).toContain('stroke="#1e293b"');
   });
+
+  it("maps near-black pen color on the dark bed to a light preview stroke", () => {
+    const obj = {
+      ...createShapeObject("rect", { x: 128, y: 128 }, 30, 30),
+      penId: "pen-black",
+    };
+    const doc: PlotDocument = {
+      ...EMPTY_DOCUMENT,
+      pens: [{ id: "pen-black", name: "Black", color: "#111111" }],
+      objects: [obj],
+    };
+    const url = makeThumbnail(doc, DEFAULT_MACHINE);
+    const svg = decodeURIComponent(url.slice("data:image/svg+xml;charset=utf-8,".length));
+    expect(svg).toContain('stroke="#d6e0e5"');
+    expect(svg).not.toContain('stroke="#111111"');
+  });
 });

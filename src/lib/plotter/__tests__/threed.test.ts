@@ -102,6 +102,38 @@ describe("7 parametric 3D generator tools", () => {
     "letters-3d",
   ];
 
+  it("Rendered Solid default fills the sphere with tonal hatching", async () => {
+    const tool = toolById("rendered-solid")!;
+    const values = defaultValues(tool.params);
+    values.seed = 42;
+    const filled = await generate(tool, values, {
+      image: null,
+      area: AREA,
+      size: 100,
+    });
+    const outline = await generate(
+      tool,
+      { ...values, hatching: "none", castShadow: false },
+      { image: null, area: AREA, size: 100 },
+    );
+    assertValidPaths(filled);
+    const lenOf = (paths: typeof filled) =>
+      paths.reduce(
+        (sum, path) =>
+          sum +
+          path.slice(1).reduce((s, pt, i) => s + Math.hypot(pt.x - path[i].x, pt.y - path[i].y), 0),
+        0,
+      );
+    const noShadow = await generate(
+      tool,
+      { ...values, castShadow: false },
+      { image: null, area: AREA, size: 100 },
+    );
+    expect(noShadow.length).toBeGreaterThanOrEqual(outline.length + 80);
+    expect(lenOf(noShadow)).toBeGreaterThan(lenOf(outline) + 200);
+    expect(filled.length).toBeGreaterThan(outline.length * 3);
+  });
+
   it.each(toolIds)("%s generates deterministic, finite paths", async (id) => {
     const tool = toolById(id);
     expect(tool).toBeDefined();

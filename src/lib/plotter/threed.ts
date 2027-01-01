@@ -628,6 +628,21 @@ export function marchingSquares(
   return out;
 }
 
+function screenTriZ(st: ScreenTri, x: number, y: number): number {
+  const v0x = st.c.x - st.a.x;
+  const v0y = st.c.y - st.a.y;
+  const v1x = st.b.x - st.a.x;
+  const v1y = st.b.y - st.a.y;
+  const v2x = x - st.a.x;
+  const v2y = y - st.a.y;
+  const denom = v1x * v0y - v0x * v1y;
+  if (Math.abs(denom) < 1e-10) return (st.a.z + st.b.z + st.c.z) / 3;
+  const inv = 1 / denom;
+  const u = (v2x * v0y - v0x * v2y) * inv;
+  const v = (v1x * v2y - v2x * v1y) * inv;
+  return st.a.z + u * (st.b.z - st.a.z) + v * (st.c.z - st.a.z);
+}
+
 /** Clips a 2D line segment (p0->p1) to the inside of a 2D triangle (a, b, c). */
 function clipLineToTriangle(
   p0: Point,
@@ -687,10 +702,15 @@ export function renderLitMesh(
     rng: () => number;
   },
 ): Polyline[] {
-  const screenTris = projectTriangles(tris, cam, true);
-  if (!screenTris.length) return [];
   const allScreenTris = projectTriangles(tris, cam, false);
+  if (!allScreenTris.length) return [];
   const grid = new TriGrid(allScreenTris, 24);
+  const screenTris = allScreenTris.filter((st) => {
+    const cx = (st.a.x + st.b.x + st.c.x) / 3;
+    const cy = (st.a.y + st.b.y + st.c.y) / 3;
+    return !grid.isOccluded(cx, cy, screenTriZ(st, cx, cy), 0.02);
+  });
+  if (!screenTris.length) return [];
 
   const az = opts.lightAzimuth * DEG;
   const el = opts.lightElevation * DEG;
@@ -775,24 +795,35 @@ export function renderLitMesh(
 
   // Tonal hatching per visible face
   if (opts.hatching !== "none") {
-    const baseSpacing = Math.max(0.018, 0.11 / Math.max(0.3, opts.density));
+    const baseSpacing = Math.max(0.012, 0.062 / Math.max(0.3, opts.density));
     const angles = opts.hatching === "cross" ? [38 * DEG, -52 * DEG] : [38 * DEG];
+
+    const emitHatch = (clipped: [Point, Point], st: ScreenTri) => {
+      const midX = (clipped[0].x + clipped[1].x) * 0.5;
+      const midY = (clipped[0].y + clipped[1].y) * 0.5;
+      const midZ = screenTriZ(st, midX, midY);
+      if (!grid.isOccluded(midX, midY, midZ, 0.03)) {
+        out.push(jitterSeg(clipped[0], clipped[1]));
+        return true;
+      }
+      return false;
+    };
 
     for (const st of screenTris) {
       const lit = Math.max(0, dot3(st.normal, lightCam));
       const darkness = 1 - lit;
-      if (darkness < 0.14) continue;
+      if (darkness < 0.1) continue;
 
       const passCount =
-        opts.hatching === "cross" && darkness > 0.48 ? 2 : 1;
+        opts.hatching === "cross" && darkness > 0.42 ? 2 : 1;
 
       for (let pass = 0; pass < passCount; pass++) {
         const ang = angles[pass];
         const ca = Math.cos(ang);
         const sa = Math.sin(ang);
         // Darker faces get denser spacing
-        const dScale = pass === 0 ? darkness : (darkness - 0.35) * 1.3;
-        const spacing = baseSpacing / Math.max(0.25, dScale * 1.8);
+        const dScale = pass === 0 ? darkness : (darkness - 0.28) * 1.3;
+        const spacing = baseSpacing / Math.max(0.35, dScale * 1.8);
 
         const verts = [st.a, st.b, st.c];
         let uMin = Infinity;
@@ -809,17 +840,26 @@ export function renderLitMesh(
         }
         // Align hatch grid globally so adjacent faces connect cleanly
         const vStart = Math.ceil(vMin / spacing) * spacing;
+        let emitted = 0;
         for (let v = vStart; v <= vMax; v += spacing) {
           const p0 = { x: (uMin - 0.05) * ca - v * sa, y: (uMin - 0.05) * sa + v * ca };
           const p1 = { x: (uMax + 0.05) * ca - v * sa, y: (uMax + 0.05) * sa + v * ca };
           const clipped = clipLineToTriangle(p0, p1, st.a, st.b, st.c);
           if (!clipped) continue;
-          const midX = (clipped[0].x + clipped[1].x) * 0.5;
-          const midY = (clipped[0].y + clipped[1].y) * 0.5;
-          const midZ = (st.a.z + st.b.z + st.c.z) / 3;
-          if (!grid.isOccluded(midX, midY, midZ, 0.03)) {
-            out.push(jitterSeg(clipped[0], clipped[1]));
-          }
+          if (emitHatch(clipped, st)) emitted++;
+        }
+        if (emitted === 0) {
+          const cx = (st.a.x + st.b.x + st.c.x) / 3;
+          const cy = (st.a.y + st.b.y + st.c.y) / 3;
+          const reach = Math.max(uMax - uMin, vMax - vMin, 0.08) + 0.05;
+          const clipped = clipLineToTriangle(
+            { x: cx - ca * reach, y: cy - sa * reach },
+            { x: cx + ca * reach, y: cy + sa * reach },
+            st.a,
+            st.b,
+            st.c,
+          );
+          if (clipped) emitHatch(clipped, st);
         }
       }
     }

@@ -6,6 +6,18 @@ export function GithubIcon({ className }: { className?: string }) {
   );
 }
 
+export function KofiIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
+      <path
+        fillRule="evenodd"
+        d="M5.5 8h13v5A6.5 6.5 0 0 1 12 19.5 6.5 6.5 0 0 1 5.5 13V8Zm13.5.5H19A2.75 2.75 0 0 1 19 14h0v-1.5A1.25 1.25 0 0 0 19 10h0V8.5Z"
+      />
+      <path d="M8.1 3.4c.35 0 .65.26.65.62 0 .78.48 1.16.48 1.98a.65.65 0 0 1-1.3 0c0-.48-.48-.9-.48-1.98 0-.36.3-.62.65-.62Zm3.9 0c.35 0 .65.26.65.62 0 .78.48 1.16.48 1.98a.65.65 0 0 1-1.3 0c0-.48-.48-.9-.48-1.98 0-.36.3-.62.65-.62Zm3.9 0c.35 0 .65.26.65.62 0 .78.48 1.16.48 1.98a.65.65 0 0 1-1.3 0c0-.48-.48-.9-.48-1.98 0-.36.3-.62.65-.62Z" />
+    </svg>
+  );
+}
+
 export function MakerWorldIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden className={className}>

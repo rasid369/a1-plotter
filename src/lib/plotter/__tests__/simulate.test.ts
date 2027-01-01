@@ -3,7 +3,9 @@ import { DEFAULT_MACHINE } from "../machine-defaults";
 import {
   buildSimulation,
   estimatePlotSeconds,
+  formatDuration,
   pathIndexAt,
+  simulationClock,
   timeAtPathIndex,
 } from "../simulate";
 import type { Polyline } from "../types";
@@ -59,5 +61,28 @@ describe("estimatePlotSeconds", () => {
 
     expect(timeAtPathIndex(sim, 1)).toBeGreaterThan(0);
     expect(timeAtPathIndex(sim, 2)).toBeGreaterThan(timeAtPathIndex(sim, 1));
+  });
+});
+
+describe("simulationClock", () => {
+  it("shows the same job duration as the Output estimate, including start/end overhead", () => {
+    const pathTotal = 18;
+    const jobSeconds = 71;
+    const start = simulationClock(0, pathTotal, jobSeconds);
+    const end = simulationClock(pathTotal, pathTotal, jobSeconds);
+    const mid = simulationClock(pathTotal / 2, pathTotal, jobSeconds);
+
+    expect(formatDuration(start.elapsed)).toBe("0:00");
+    expect(formatDuration(start.total)).toBe("1:11");
+    expect(formatDuration(end.elapsed)).toBe("1:11");
+    expect(formatDuration(end.total)).toBe("1:11");
+    expect(mid.elapsed).toBeCloseTo(jobSeconds / 2, 10);
+    expect(formatDuration(pathTotal)).toBe("0:18");
+  });
+
+  it("falls back to path time when the job estimate is unavailable", () => {
+    const clock = simulationClock(9, 18, 0);
+    expect(clock.elapsed).toBe(9);
+    expect(clock.total).toBe(18);
   });
 });

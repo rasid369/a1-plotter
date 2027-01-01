@@ -193,6 +193,18 @@ export function timeAtPathIndex(sim: Simulation, index: number): number {
   return sim.total;
 }
 
+
+export function simulationClock(
+  pathTime: number,
+  pathTotal: number,
+  jobSeconds: number,
+): { elapsed: number; total: number } {
+  const total = jobSeconds > 0 ? jobSeconds : pathTotal;
+  if (!(pathTotal > 0)) return { elapsed: 0, total };
+  const frac = Math.min(1, Math.max(0, pathTime / pathTotal));
+  return { elapsed: total * frac, total };
+}
+
 export function formatDuration(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
   const h = Math.floor(s / 3600);

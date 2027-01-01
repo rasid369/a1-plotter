@@ -46,6 +46,18 @@ export function createNewProjectDocument(
   };
 }
 
+
+export function stateAfterClosingActiveProject(
+  currentDoc: PlotDocument,
+  currentMachine: PlotterMachineSettings,
+  name: string,
+): { doc: PlotDocument; machine: PlotterMachineSettings } {
+  return {
+    doc: createNewProjectDocument(currentDoc, name),
+    machine: currentMachine,
+  };
+}
+
 export const DEFAULT_TEXT_SOURCE: TextSource = {
   type: "text",
   text: "Hello A1",

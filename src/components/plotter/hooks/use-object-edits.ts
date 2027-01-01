@@ -11,7 +11,13 @@ import { ensureFont, isFontLoaded, isOutlineFontId } from "@/lib/plotter/fonts";
 import { toolById } from "@/lib/plotter/generators/registry";
 import type { ParamValues } from "@/lib/plotter/generators/types";
 import { fitObjectsToRect, printableRect } from "@/lib/plotter/paper";
-import { getPens, penOf } from "@/lib/plotter/pens";
+import {
+  bedCenter,
+  fitBedRect,
+  getPens,
+  penOf,
+  unreachableZones,
+} from "@/lib/plotter/pens";
 import { shapePaths } from "@/lib/plotter/shapes";
 import { longestPath } from "@/lib/plotter/text-layout";
 import { isLineText, resizeTextObject } from "@/lib/plotter/text-box";
@@ -592,8 +598,9 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
         maxX = Math.max(maxX, b.maxX);
         maxY = Math.max(maxY, b.maxY);
       }
-      const dx = m.bedWidth / 2 - (minX + maxX) / 2;
-      const dy = m.bedHeight / 2 - (minY + maxY) / 2;
+      const center = bedCenter(m, unreachableZones(getPens(d), m));
+      const dx = center.x - (minX + maxX) / 2;
+      const dy = center.y - (minY + maxY) / 2;
       updateMany(ids, (o) => ({
         ...o,
         transform: {
@@ -613,10 +620,14 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
       if (!obj || obj.locked) return;
       const placed = placeObject(obj);
       if (!placed.length) return;
-      const f = fitScalePercent(placed, m) / 100;
+      const zones = unreachableZones(getPens(d), m);
+      const target = fitBedRect(m, zones);
+      const f = fitScalePercent(placed, m, 2, zones) / 100;
       const b = boxBounds(orientedBox(obj));
       const cx = (b.minX + b.maxX) / 2;
       const cy = (b.minY + b.maxY) / 2;
+      const tx = target.x + target.w / 2;
+      const ty = target.y + target.h / 2;
       update(id, (o) => {
         if (o.source.type === "text" && isLineText(o.source)) {
           const box = orientedBox(o);
@@ -631,8 +642,8 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
             ...resized,
             transform: {
               ...resized.transform,
-              x: m.bedWidth / 2,
-              y: m.bedHeight / 2,
+              x: tx,
+              y: ty,
             },
           };
         }
@@ -642,8 +653,8 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
             ...o.transform,
             scaleX: o.transform.scaleX * f,
             scaleY: o.transform.scaleY * f,
-            x: m.bedWidth / 2 - f * (cx - o.transform.x),
-            y: m.bedHeight / 2 - f * (cy - o.transform.y),
+            x: tx - f * (cx - o.transform.x),
+            y: ty - f * (cy - o.transform.y),
           },
         };
       });
@@ -728,7 +739,9 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
       if (!objs.length) return;
       const placed = objs.flatMap((o) => placeObject(o));
       if (!placed.length) return;
-      const f = fitScalePercent(placed, m) / 100;
+      const zones = unreachableZones(getPens(d), m);
+      const target = fitBedRect(m, zones);
+      const f = fitScalePercent(placed, m, 2, zones) / 100;
       let minX = Infinity;
       let minY = Infinity;
       let maxX = -Infinity;
@@ -741,8 +754,8 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
         maxY = Math.max(maxY, b.maxY);
       }
       const pivot = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
-      const dx = m.bedWidth / 2 - pivot.x;
-      const dy = m.bedHeight / 2 - pivot.y;
+      const dx = target.x + target.w / 2 - pivot.x;
+      const dy = target.y + target.h / 2 - pivot.y;
       updateMany(
         objs.map((o) => o.id),
         (o) => {

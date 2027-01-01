@@ -1,7 +1,11 @@
 "use client";
 
 import { memo, useSyncExternalStore } from "react";
-import { parseHexRgb } from "@/lib/plotter/color-separation";
+import {
+  EDITOR_BED_HEX,
+  canvasPreviewStroke,
+  hexLuminance,
+} from "@/lib/plotter/preview-stroke";
 import {
   TRACE_BASE_MM,
   getImagesVersion,
@@ -114,28 +118,23 @@ function TraceBackdrop({ imageId, opacity }: { imageId: string; opacity: number 
   );
 }
 
-function hexLuminance(hex: string): number {
-  const [r, g, b] = parseHexRgb(hex);
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-}
-
 const ObjectItem = memo(function ObjectItem({
   obj,
   stroke,
   tip,
   realisticInk,
   lightPaper,
+  surfaceHex,
 }: {
   obj: PlotObject;
   stroke: string;
   tip: number;
   realisticInk: boolean;
   lightPaper: boolean;
+  surfaceHex: string;
 }) {
   const resolvedStroke =
-    realisticInk && lightPaper && obj.role !== "cut" && hexLuminance(stroke) > 0.78
-      ? "#1e293b"
-      : stroke;
+    obj.role === "cut" ? stroke : canvasPreviewStroke(stroke, surfaceHex);
   const hideTrace = obj.source.type === "trace" && obj.source.hideTrace === true;
   const showBackdrop =
     obj.source.type === "trace" && (hideTrace || obj.source.showImage !== false);
@@ -189,7 +188,8 @@ export const ObjectsLayer = memo(function ObjectsLayer({
   realisticInk?: boolean;
   paperHex?: string;
 }) {
-  const lightPaper = paperHex ? hexLuminance(paperHex) > 0.55 : false;
+  const surfaceHex = paperHex ?? EDITOR_BED_HEX;
+  const lightPaper = hexLuminance(surfaceHex) > 0.55;
   return (
     <g
       opacity={dim ? 0.22 : 1}
@@ -208,6 +208,7 @@ export const ObjectsLayer = memo(function ObjectsLayer({
             tip={penTips?.[o.penId ?? ""] ?? penTips?.[""] ?? 0.4}
             realisticInk={realisticInk}
             lightPaper={lightPaper}
+            surfaceHex={surfaceHex}
           />
         ) : null,
       )}

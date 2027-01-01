@@ -247,6 +247,48 @@ export function unreachableHeight(pens: Pen[], machine: PlotterMachineSettings):
   return unreachableZones(pens, machine).top;
 }
 
+export type BedRect = { x: number; y: number; w: number; h: number };
+
+export function reachableBedRect(
+  machine: Pick<PlotterMachineSettings, "bedWidth" | "bedHeight">,
+  unreachable: UnreachableZones,
+): BedRect {
+  const x = Math.max(0, unreachable.left);
+  const y = Math.max(0, unreachable.bottom);
+  return {
+    x,
+    y,
+    w: Math.max(1, machine.bedWidth - x - Math.max(0, unreachable.right)),
+    h: Math.max(1, machine.bedHeight - y - Math.max(0, unreachable.top)),
+  };
+}
+
+export function bedCenter(
+  machine: Pick<PlotterMachineSettings, "bedWidth" | "bedHeight">,
+  unreachable: UnreachableZones,
+): { x: number; y: number } {
+  const rect = reachableBedRect(machine, unreachable);
+  return { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+}
+
+
+export function fitBedRect(
+  machine: Pick<PlotterMachineSettings, "bedWidth" | "bedHeight" | "margin">,
+  unreachable: UnreachableZones,
+  padding = 2,
+): BedRect {
+  const left = Math.max(machine.margin, unreachable.left) + padding;
+  const right = Math.max(machine.margin, unreachable.right) + padding;
+  const bottom = Math.max(machine.margin, unreachable.bottom) + padding;
+  const top = Math.max(machine.margin, unreachable.top) + padding;
+  return {
+    x: left,
+    y: bottom,
+    w: Math.max(1, machine.bedWidth - left - right),
+    h: Math.max(1, machine.bedHeight - bottom - top),
+  };
+}
+
 /**
  * Moves each pen group's paths from pen space into nozzle space:
  * `x_nozzle = x_pen - offsetX` (+X = pen right of nozzle),
