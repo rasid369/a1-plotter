@@ -121,4 +121,45 @@ describe("CSV Batch Mail Merge", () => {
     expect(parsed.headers).toEqual(["GuestName", "Seat"]);
     expect(parsed.rows).toHaveLength(3);
   });
+
+  it("quotes sample headers that contain a comma", () => {
+    const csv = generateSampleCsv(["Last, First", "Table"]);
+    expect(csv.split("\n")[0]).toBe('"Last, First",Table');
+    const parsed = parseCsv(csv);
+    expect(parsed.headers).toEqual(["Last, First", "Table"]);
+    expect(parsed.rows[0]["Last, First"]).toBe("Alice Pratama");
+    expect(parsed.rows[0].Table).toBe("Table 1");
+  });
+
+  it("builds a default sample CSV with more than three columns", () => {
+    const parsed = parseCsv(generateSampleCsv([]));
+    expect(parsed.headers.length).toBeGreaterThan(3);
+    expect(parsed.rows).toHaveLength(3);
+    expect(new Set(Object.values(parsed.rows[0])).size).toBe(parsed.headers.length);
+    expect(parsed.rows[0]).not.toEqual(parsed.rows[1]);
+  });
+
+  it("fills extra placeholder columns with distinct sample values", () => {
+    const parsed = parseCsv(
+      generateSampleCsv(["Name", "First", "Last", "Table", "Seat", "Email", "Company"]),
+    );
+    expect(parsed.headers).toEqual([
+      "Name",
+      "First",
+      "Last",
+      "Table",
+      "Seat",
+      "Email",
+      "Company",
+    ]);
+    const row = parsed.rows[0];
+    expect(row.Name).toBe("Alice Pratama");
+    expect(row.First).toBe("Alice");
+    expect(row.Last).toBe("Pratama");
+    expect(row.Table).toBe("Table 1");
+    expect(row.Seat).not.toBe(row.Table);
+    expect(row.Email).toMatch(/@/);
+    expect(row.Company).toBeTruthy();
+    expect(new Set(Object.values(row)).size).toBe(parsed.headers.length);
+  });
 });

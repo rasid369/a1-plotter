@@ -269,7 +269,9 @@ export function MailMergeDialog({
                 }}
                 rows={7}
                 spellCheck={false}
-                placeholder={"Name,Table\nAlice Pratama,Table 1\nBudi Santoso,Table 2"}
+                placeholder={
+                  "Name,First,Last,Table,Seat,Note,Company,City\nAlice Pratama,Alice,Pratama,Table 1,A1,Thank you for coming,Nusantara Studio,Jakarta"
+                }
                 className="min-h-[150px] w-full flex-1 resize-y rounded-lg border border-white/[0.09] bg-[#080c0f] p-2.5 font-mono text-[11.5px] leading-relaxed text-[var(--editor-text)] placeholder:text-[var(--editor-muted)]/50 focus:border-[var(--editor-accent)]/60 focus:outline-none"
               />
             </div>

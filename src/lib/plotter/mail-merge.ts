@@ -166,11 +166,7 @@ function alignMergedTextTransform(
   };
 }
 
-/**
- * Produces a standalone merged copy of `doc` for one CSV row.
- * Substitutes `{{column}}` tokens and advances each enabled handwriting seed per `rowIndex`
- * so every card, badge, or certificate looks uniquely hand-written.
- */
+
 export function renderMergedDocument(
   doc: PlotDocument,
   row: CsvRow,
@@ -226,11 +222,7 @@ export function rowSummaryLabel(row: CsvRow, rowIndex: number): string {
   return clean || `Row ${rowIndex + 1}`;
 }
 
-/**
- * Builds a single continuous multi-page `JobGroup[]` array for all CSV rows.
- * Inserts `pauseBefore: true` + `pauseLabel: "Page i/N: ..."` between pages
- * so the Bambu Lab A1 pauses (`M400 U1`) for fresh paper between sheets.
- */
+
 export function buildMailMergeJobGroups(
   doc: PlotDocument,
   rows: CsvRow[],
@@ -272,31 +264,143 @@ export function buildMailMergeJobGroups(
   return out;
 }
 
+export function csvField(value: string, delimiter: "," | ";" = ","): string {
+  if (!/[",\r\n]/.test(value) && !value.includes(delimiter)) return value;
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+const DEFAULT_SAMPLE_COLUMNS = [
+  "Name",
+  "First",
+  "Last",
+  "Table",
+  "Seat",
+  "Note",
+  "Company",
+  "City",
+];
+
+const SAMPLE_PEOPLE = [
+  {
+    name: "Alice Pratama",
+    first: "Alice",
+    last: "Pratama",
+    table: "Table 1",
+    seat: "A1",
+    note: "Thank you for coming",
+    company: "Nusantara Studio",
+    city: "Jakarta",
+    email: "alice@example.com",
+    phone: "0812-1001",
+    title: "Guest of honor",
+    address: "12 Melati Street",
+    date: "12 June 2027",
+  },
+  {
+    name: "Budi Santoso",
+    first: "Budi",
+    last: "Santoso",
+    table: "Table 2",
+    seat: "B2",
+    note: "Warmest regards",
+    company: "Harbor Works",
+    city: "Bandung",
+    email: "budi@example.com",
+    phone: "0813-2002",
+    title: "Family guest",
+    address: "8 Kenanga Street",
+    date: "12 June 2027",
+  },
+  {
+    name: "Citra Wijaya",
+    first: "Citra",
+    last: "Wijaya",
+    table: "Table 3",
+    seat: "C3",
+    note: "See you on the dance floor",
+    company: "Lotus Atelier",
+    city: "Surabaya",
+    email: "citra@example.com",
+    phone: "0811-3003",
+    title: "Plus one",
+    address: "21 Anggrek Street",
+    date: "12 June 2027",
+  },
+] as const;
+
+const SAMPLE_EXTRAS = [
+  ["VIP", "Gold pass", "Morning session", "North wing"],
+  ["Family", "Silver pass", "Afternoon session", "East wing"],
+  ["Friend", "Bronze pass", "Evening session", "West wing"],
+] as const;
+
+function columnKey(col: string): string {
+  return col.trim().toLowerCase().replace(/[_-]+/g, " ");
+}
+
+function sampleCell(col: string, rowIndex: number, colIndex: number): string {
+  const person = SAMPLE_PEOPLE[rowIndex % SAMPLE_PEOPLE.length];
+  const key = columnKey(col);
+  if (
+    key === "last, first" ||
+    key === "first, last" ||
+    key.includes("full name") ||
+    key.includes("nama lengkap")
+  ) {
+    return person.name;
+  }
+  if (key === "first" || key.includes("first name") || key.includes("nama depan")) {
+    return person.first;
+  }
+  if (
+    key === "last" ||
+    key.includes("last name") ||
+    key.includes("surname") ||
+    key.includes("nama belakang")
+  ) {
+    return person.last;
+  }
+  if (key.includes("email") || key.includes("surel")) return person.email;
+  if (
+    key.includes("phone") ||
+    key.includes("tel") ||
+    key.includes("hp") ||
+    key.includes("whatsapp")
+  ) {
+    return person.phone;
+  }
+  if (key.includes("company") || key.includes("perusahaan") || key.includes("organisasi")) {
+    return person.company;
+  }
+  if (key.includes("city") || key.includes("kota")) return person.city;
+  if (key.includes("address") || key.includes("alamat")) return person.address;
+  if (key.includes("title") || key.includes("jabatan") || key.includes("role")) {
+    return person.title;
+  }
+  if (key.includes("date") || key.includes("tanggal")) return person.date;
+  if (key.includes("seat") || key.includes("kursi")) return person.seat;
+  if (key.includes("table") || key.includes("meja")) return person.table;
+  if (
+    key.includes("note") ||
+    key.includes("msg") ||
+    key.includes("quote") ||
+    key.includes("pesan")
+  ) {
+    return person.note;
+  }
+  if (key.includes("name") || key.includes("nama") || key.includes("guest")) {
+    return person.name;
+  }
+  const extras = SAMPLE_EXTRAS[rowIndex % SAMPLE_EXTRAS.length];
+  return extras[colIndex % extras.length] ?? `${col} ${rowIndex + 1}`;
+}
+
 /** Generates a 3-row sample CSV matching detected placeholders (or default columns). */
 export function generateSampleCsv(placeholders: string[]): string {
-  const cols = placeholders.length > 0 ? placeholders : ["Name", "Table", "Note"];
-  const samples = [
-    ["Alice Pratama", "Table 1", "Thank you for coming"],
-    ["Budi Santoso", "Table 2", "Warmest regards"],
-    ["Citra Wijaya", "Table 3", "See you on the dance floor"],
-  ];
-  const headerLine = cols.join(",");
-  const rowLines = samples.map((vals, ri) =>
-    cols
-      .map((col, ci) => {
-        const lower = col.toLowerCase();
-        if (lower.includes("name") || lower.includes("nama") || lower.includes("guest")) {
-          return vals[0];
-        }
-        if (lower.includes("table") || lower.includes("seat") || lower.includes("meja")) {
-          return vals[1];
-        }
-        if (lower.includes("note") || lower.includes("msg") || lower.includes("quote")) {
-          return `"${vals[2]}"`;
-        }
-        return vals[ci % vals.length] || `${col} ${ri + 1}`;
-      })
-      .join(","),
+  const cols = placeholders.length > 0 ? placeholders : DEFAULT_SAMPLE_COLUMNS;
+  const headerLine = cols.map((col) => csvField(col)).join(",");
+  const rowLines = SAMPLE_PEOPLE.map((_, ri) =>
+    cols.map((col, ci) => csvField(sampleCell(col, ri, ci))).join(","),
   );
   return [headerLine, ...rowLines].join("\n");
 }
