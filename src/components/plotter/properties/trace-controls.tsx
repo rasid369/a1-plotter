@@ -12,7 +12,11 @@ import {
   mergeTraceSettings,
   subscribeImages,
 } from "@/lib/plotter/trace";
-import type { TraceMode, TraceSettings } from "@/lib/plotter/types";
+import {
+  DEFAULT_TRACE_IMAGE_OPACITY,
+  type TraceMode,
+  type TraceSettings,
+} from "@/lib/plotter/types";
 import { cn } from "@/lib/utils";
 import {
   InspectorCard,
@@ -43,6 +47,8 @@ export function TraceControls({
   settings,
   pathCount,
   showImage,
+  imageOpacity,
+  hideTrace,
   busy,
   onChange,
   onBackdrop,
@@ -52,11 +58,22 @@ export function TraceControls({
   settings: TraceSettings;
   pathCount?: number;
   showImage: boolean;
+  imageOpacity?: number;
+  hideTrace: boolean;
   busy: boolean;
   onChange: (s: TraceSettings, mode?: "step" | "live" | "commit") => void;
-  onBackdrop: (show: boolean) => void;
+  onBackdrop: (patch: {
+    showImage?: boolean;
+    imageOpacity?: number;
+    hideTrace?: boolean;
+  }) => void;
   onSplitLayers?: () => void;
 }) {
+  const opacityPercent = Math.round(
+    (typeof imageOpacity === "number" && Number.isFinite(imageOpacity)
+      ? Math.min(1, Math.max(0.05, imageOpacity))
+      : DEFAULT_TRACE_IMAGE_OPACITY) * 100,
+  );
   const t = useT();
   const [showMore, setShowMore] = useState(false);
   useSyncExternalStore(subscribeImages, getImagesVersion, () => 0);
@@ -232,11 +249,33 @@ export function TraceControls({
             />
 
             <StudioToggleRow
+              id="tr-hide"
+              label={t("Hide trace")}
+              hint={t("Hides the traced lines so the original photo can be compared.")}
+              checked={hideTrace}
+              onChange={(v) => onBackdrop({ hideTrace: v, showImage: v ? true : showImage })}
+            />
+
+            <StudioToggleRow
               id="tr-bd"
               label={t("Show source image")}
-              checked={showImage}
-              onChange={onBackdrop}
+              checked={showImage || hideTrace}
+              onChange={(v) => onBackdrop({ showImage: v, hideTrace: v ? hideTrace : false })}
             />
+
+            {(showImage || hideTrace) && (
+              <StudioRangeField
+                id="tr-op"
+                label={t("Image opacity")}
+                value={opacityPercent}
+                min={5}
+                max={100}
+                step={1}
+                format={(v) => `${v}%`}
+                onLive={(v) => onBackdrop({ imageOpacity: v / 100 })}
+                onCommit={(v) => onBackdrop({ imageOpacity: v / 100 })}
+              />
+            )}
           </InspectorGroup>
 
           <InspectorGroup>

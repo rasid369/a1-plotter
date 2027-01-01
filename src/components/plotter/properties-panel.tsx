@@ -85,7 +85,10 @@ type Props = {
     settings: TraceSettings,
     mode?: "step" | "live" | "commit",
   ) => void;
-  onTraceBackdrop: (id: string, show: boolean) => void;
+  onTraceBackdrop: (
+    id: string,
+    patch: { showImage?: boolean; imageOpacity?: number; hideTrace?: boolean },
+  ) => void;
   onSplitTraceLayers?: (id: string) => void;
   tracingIds: string[];
   onCenter: (ids: string[]) => void;
@@ -717,9 +720,11 @@ export function PropertiesPanel({
           settings={mergeTraceSettings(obj.source.settings)}
           pathCount={obj.rawPaths.length}
           showImage={obj.source.showImage !== false}
+          imageOpacity={obj.source.imageOpacity}
+          hideTrace={obj.source.hideTrace === true}
           busy={tracingIds.includes(obj.id)}
           onChange={(s, mode) => onRetrace(obj.id, s, mode)}
-          onBackdrop={(v) => onTraceBackdrop(obj.id, v)}
+          onBackdrop={(patch) => onTraceBackdrop(obj.id, patch)}
           onSplitLayers={
             onSplitTraceLayers ? () => onSplitTraceLayers(obj.id) : undefined
           }

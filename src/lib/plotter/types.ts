@@ -211,12 +211,19 @@ export type TraceSettings = {
   colorGcr?: number;
 };
 
+/** Default backdrop opacity. The old fixed 0.3 made the photo hard to see. */
+export const DEFAULT_TRACE_IMAGE_OPACITY = 0.75;
+
 export type TraceSource = {
   type: "trace";
   imageId: string;
   settings: TraceSettings;
-  /** Show the source image as a faint backdrop on the canvas. */
+  /** Show the source image as a backdrop on the canvas. */
   showImage?: boolean;
+  /** Backdrop opacity, 0.05 to 1. Missing means DEFAULT_TRACE_IMAGE_OPACITY. */
+  imageOpacity?: number;
+  /** Hide traced strokes so the original photo can be compared. */
+  hideTrace?: boolean;
 };
 
 export type CalibrationPattern = "grid" | "ruler" | "boxes" | "levelling";

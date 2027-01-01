@@ -229,6 +229,7 @@ export function createTraceObject(
       imageId,
       settings: settings ? { ...settings } : { ...DEFAULT_TRACE_SETTINGS },
       showImage: true,
+      imageOpacity: 0.75,
     },
     paths,
     { ...DEFAULT_OBJECT_TRANSFORM, x: c.x, y: c.y, flipY: true },

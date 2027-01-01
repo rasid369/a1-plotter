@@ -460,7 +460,52 @@ export async function loadGrayImage(file: Blob, maxDim = WORK_MAX_DIM): Promise<
 }
 
 const urlCache = new Map<string, string>();
+const colorUrlCache = new Map<string, string>();
 const MAX_BACKDROP_DIM = 800;
+
+/**
+ * Photo shown behind a trace. Prefers the stored color image so the original
+ * picture is what you compare against; falls back to the grayscale working copy.
+ */
+export function traceBackdropUrl(id: string): string | null {
+  return colorImageUrl(id) ?? grayImageUrl(id);
+}
+
+/** Downscaled JPEG of the stored color photo, or null when color data was never saved. */
+export function colorImageUrl(id: string): string | null {
+  const cached = colorUrlCache.get(id);
+  if (cached) return cached;
+  const img = colorImageStore.get(id);
+  if (!img || typeof document === "undefined") return null;
+  const scale = Math.min(1, MAX_BACKDROP_DIM / Math.max(img.width, img.height));
+  const dw = Math.max(2, Math.round(img.width * scale));
+  const dh = Math.max(2, Math.round(img.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = dw;
+  canvas.height = dh;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const out = ctx.createImageData(dw, dh);
+  const rx = img.width / dw;
+  const ry = img.height / dh;
+  for (let y = 0; y < dh; y++) {
+    const sy = Math.min(img.height - 1, Math.floor((y + 0.5) * ry)) * img.width;
+    const row = y * dw;
+    for (let x = 0; x < dw; x++) {
+      const sx = Math.min(img.width - 1, Math.floor((x + 0.5) * rx));
+      const si = (sy + sx) * 3;
+      const di = (row + x) * 4;
+      out.data[di] = img.data[si];
+      out.data[di + 1] = img.data[si + 1];
+      out.data[di + 2] = img.data[si + 2];
+      out.data[di + 3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  const url = canvas.toDataURL("image/jpeg", 0.86);
+  colorUrlCache.set(id, url);
+  return url;
+}
 
 /** Downscaled JPEG data URL of the working image, for the faint on-canvas backdrop. */
 export function grayImageUrl(id: string): string | null {

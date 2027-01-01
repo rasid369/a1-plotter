@@ -275,12 +275,15 @@ export function useObjectEdits({ docApi, latest, pens, showToast }: Options) {
   );
 
   const setTraceBackdrop = useCallback(
-    (id: string, showImage: boolean) =>
+    (
+      id: string,
+      patch: { showImage?: boolean; imageOpacity?: number; hideTrace?: boolean },
+    ) =>
       update(
         id,
         (o) =>
           o.source.type === "trace"
-            ? { ...o, source: { ...o.source, showImage } }
+            ? { ...o, source: { ...o.source, ...patch } }
             : o,
         false,
       ),

@@ -5,12 +5,18 @@ import { parseHexRgb } from "@/lib/plotter/color-separation";
 import {
   TRACE_BASE_MM,
   getImagesVersion,
+  getStoredColorImage,
   getStoredImage,
-  grayImageUrl,
   subscribeImages,
+  traceBackdropUrl,
 } from "@/lib/plotter/trace";
 import { rawCenter } from "@/lib/plotter/transform";
-import type { PlotObject, Point, Polyline } from "@/lib/plotter/types";
+import {
+  DEFAULT_TRACE_IMAGE_OPACITY,
+  type PlotObject,
+  type Point,
+  type Polyline,
+} from "@/lib/plotter/types";
 
 const D_CACHE = new WeakMap<Polyline[], string>();
 
@@ -78,11 +84,20 @@ export function MeasureOverlay({
   );
 }
 
-/** The source image of a traced object, shown faintly behind its paths. */
-function TraceBackdrop({ imageId }: { imageId: string }) {
+function clampTraceOpacity(value: number | undefined): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return DEFAULT_TRACE_IMAGE_OPACITY;
+  }
+  return Math.min(1, Math.max(0.05, value));
+}
+
+/** The source photo of a traced object, drawn behind its paths. */
+function TraceBackdrop({ imageId, opacity }: { imageId: string; opacity: number }) {
   useSyncExternalStore(subscribeImages, getImagesVersion, () => 0);
-  const img = getStoredImage(imageId);
-  const url = img ? grayImageUrl(imageId) : null;
+  const color = getStoredColorImage(imageId);
+  const gray = getStoredImage(imageId);
+  const img = color ?? gray;
+  const url = img ? traceBackdropUrl(imageId) : null;
   if (!img || !url) return null;
   const k = TRACE_BASE_MM / Math.max(img.width, img.height);
   return (
@@ -92,7 +107,7 @@ function TraceBackdrop({ imageId }: { imageId: string }) {
       y={0}
       width={img.width * k}
       height={img.height * k}
-      opacity={0.3}
+      opacity={opacity}
       preserveAspectRatio="none"
       style={{ pointerEvents: "none" }}
     />
@@ -121,13 +136,20 @@ const ObjectItem = memo(function ObjectItem({
     realisticInk && lightPaper && obj.role !== "cut" && hexLuminance(stroke) > 0.78
       ? "#1e293b"
       : stroke;
+  const hideTrace = obj.source.type === "trace" && obj.source.hideTrace === true;
+  const showBackdrop =
+    obj.source.type === "trace" && (hideTrace || obj.source.showImage !== false);
   return (
     <g transform={objectMatrix(obj)}>
-      {obj.source.type === "trace" && obj.source.showImage !== false && (
-        <TraceBackdrop imageId={obj.source.imageId} />
+      {showBackdrop && obj.source.type === "trace" && (
+        <TraceBackdrop
+          imageId={obj.source.imageId}
+          opacity={clampTraceOpacity(obj.source.imageOpacity)}
+        />
       )}
       <path
         d={pathD(obj.rawPaths)}
+        opacity={hideTrace ? 0 : 1}
         fill="none"
         stroke={resolvedStroke}
         strokeDasharray={obj.role === "cut" ? "6 4" : undefined}

@@ -753,6 +753,11 @@ export const id: Record<string, string> = {
   "The edges of black shapes are traced (vectorizing-style result).": "Tepi bentuk hitam ditelusuri (hasil seperti vektorisasi).",
   "Image tones are converted into layered hatching with optional outlines.": "Nada gambar diubah menjadi arsiran bertingkat dengan garis luar opsional.",
   "Show source image": "Tampilkan gambar sumber",
+  "Hide trace": "Sembunyikan hasil trace",
+  "Hides the traced lines so the original photo can be compared.":
+    "Menyembunyikan garis hasil trace agar foto aslinya bisa dibandingkan.",
+  "Image opacity": "Opasitas gambar",
+  "Show trace": "Tampilkan hasil trace",
   "Processing...": "Memproses...",
   "Auto threshold (Otsu)": "Ambang otomatis (Otsu)",
   "Dark threshold": "Ambang gelap",
