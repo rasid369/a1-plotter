@@ -757,7 +757,6 @@ export const id: Record<string, string> = {
   "Hides the traced lines so the original photo can be compared.":
     "Menyembunyikan garis hasil trace agar foto aslinya bisa dibandingkan.",
   "Image opacity": "Opasitas gambar",
-  "Show trace": "Tampilkan hasil trace",
   "Processing...": "Memproses...",
   "Auto threshold (Otsu)": "Ambang otomatis (Otsu)",
   "Dark threshold": "Ambang gelap",
